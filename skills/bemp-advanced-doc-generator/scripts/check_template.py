@@ -1,7 +1,11 @@
 """检查模板中的模块H1数量和结构"""
+import os
+from pathlib import Path
 from docx import Document
 
-template_path = r"d:\code\QJ\BEMP5.0DEV\docs\07【模板】详细设计说明书.docx"
+# 工作区根：优先环境变量（_shared 真值），否则按 <workspace>/.trae/skills/<skill>/scripts 结构反推
+PROJECT_ROOT = Path(os.environ.get("BEMP_WORKSPACE_ROOT") or Path(__file__).resolve().parents[4])
+template_path = str(PROJECT_ROOT / "docs" / "07【模板】详细设计说明书.docx")
 doc = Document(template_path)
 
 print("=" * 80)

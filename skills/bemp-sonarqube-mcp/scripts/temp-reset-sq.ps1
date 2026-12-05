@@ -1,4 +1,4 @@
-# 临时脚本：重启 SonarQube 使 forceAuthentication=false 生效，
+﻿# 临时脚本：重启 SonarQube 使 forceAuthentication=false 生效，
 # 然后匿名生成新 Admin Token，写入环境变量持久化配置文件，
 # 最后恢复 sonar.properties 删除临时配置行。
 # 为什么用独立文件？因为 PowerShell 交互式终端解析嵌套大括号易出语法错误。
@@ -9,12 +9,15 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$sqHome = "D:\code\sonar\sonarqube-26.1.0.118079"
+# 工具安装路径与端口统一从 _shared/env-config.json 解析（环境变量优先），禁止在本脚本写死
+. (Join-Path $PSScriptRoot "..\..\_shared\Resolve-EnvConfig.ps1")
+$sqHome = Resolve-EnvPlaceholder '${ENV:SONARQUBE_HOME}'
 $startBat = Join-Path $sqHome "bin\windows-x86-64\StartSonar.bat"
 $stopBat = Join-Path $sqHome "bin\windows-x86-64\StopSonar.bat"
 $propFile = Join-Path $sqHome "conf\sonar.properties"
-$sqUrl = "http://localhost:9000"
-$javaHome = "D:\code\Java\jdk-25.0.1"
+$sqPort = Resolve-EnvPlaceholder '${ENV:SONARQUBE_PORT:9000}'
+$sqUrl = "http://localhost:$sqPort"
+$javaHome = Resolve-EnvPlaceholder '${ENV:JAVA_HOME_SONAR}'
 
 $env:JAVA_HOME = $javaHome
 $env:PATH = "$javaHome\bin;$env:PATH"
@@ -25,23 +28,23 @@ function WriteWarn($msg) { Write-Host "[WARN] $msg" -ForegroundColor Yellow }
 function WriteErr($msg) { Write-Host "[ERR] $msg" -ForegroundColor Red }
 
 # ---- 1. 停止现有 SonarQube ----
-WriteStep "Stopping SonarQube (port 9000)..."
-$listeners = Get-NetTCPConnection -LocalPort 9000 -State Listen -ErrorAction SilentlyContinue
+WriteStep "Stopping SonarQube (port $sqPort)..."
+$listeners = Get-NetTCPConnection -LocalPort ([int]$sqPort) -State Listen -ErrorAction SilentlyContinue
 if ($listeners) {
     if (Test-Path $stopBat) {
         Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$stopBat`"" -Wait -NoNewWindow
         Start-Sleep -Seconds 5
     }
-    $listeners = Get-NetTCPConnection -LocalPort 9000 -State Listen -ErrorAction SilentlyContinue
+    $listeners = Get-NetTCPConnection -LocalPort ([int]$sqPort) -State Listen -ErrorAction SilentlyContinue
     if ($listeners) {
-        WriteWarn "Soft stop did not work, force killing Java processes on port 9000..."
+        WriteWarn "Soft stop did not work, force killing Java processes on port $sqPort..."
         $pids = $listeners | Select-Object -ExpandProperty OwningProcess -Unique
         foreach ($pid in $pids) {
             try { Stop-Process -Id $pid -Force -ErrorAction SilentlyContinue } catch {}
         }
         Start-Sleep -Seconds 5
     }
-    $listeners = Get-NetTCPConnection -LocalPort 9000 -State Listen -ErrorAction SilentlyContinue
+    $listeners = Get-NetTCPConnection -LocalPort ([int]$sqPort) -State Listen -ErrorAction SilentlyContinue
     if (-not $listeners) { WriteOk "SonarQube stopped" } else { WriteErr "Cannot stop SonarQube, abort"; exit 1 }
 } else {
     WriteOk "SonarQube was not running"

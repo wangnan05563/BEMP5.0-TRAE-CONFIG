@@ -27,7 +27,7 @@ pipeline {
     agent {
         node {
             label ''
-            customWorkspace 'D:/code/QJ/BEMP5.0DEV/banks/ext-hnnxbank'
+            customWorkspace "${ENV:BEMP_WORKSPACE_ROOT}/banks/${ENV:BANK_PROJECT_DIR}"
         }
     }
 }

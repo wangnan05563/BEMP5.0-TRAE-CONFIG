@@ -56,13 +56,15 @@ bemp-jmeter-test/
 
 ```yaml
 jmeter:
-  path: "D:\\code\\Jmeter\\apache-jmeter-5.6.3\\bin\\jmeter.bat"
-  java_home: "D:\\code\\Java\\jdk-25.0.1"
+  path: "${ENV:JMETER_PATH}"
+  java_home: "${ENV:JAVA_HOME_SONAR}"
   jvm_args:
     - "-Xms512m"
     - "-Xmx2048m"
     - "-XX:MaxMetaspaceSize=256m"
 ```
+
+> 路径真值由 `_shared/env-config.json` 的 environmentDefaults 统一提供，禁止在技能配置中回写绝对路径。
 
 ### 2. 执行压测
 
@@ -81,7 +83,7 @@ jmeter:
 # 完整参数
 .\scripts\run-jmeter.ps1 -TestPlan "assets\templates\api-test.jmx" `
   -Threads 200 -RampUp 30 -Duration 600 `
-  -JMeterPath "D:\code\Jmeter\apache-jmeter-5.6.3\bin\jmeter.bat" `
+  -JMeterPath "${ENV:JMETER_PATH}" `
   -GenerateReport
 
 # 结果分析

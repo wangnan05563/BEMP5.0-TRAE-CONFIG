@@ -247,14 +247,14 @@
   "proxy_paths": {
     "config_file": "deploy/bemp-front/config/index.js",
     "config_key": "dev.proxyTable",
-    "target_backend": "http://127.0.0.1:8010",
+    "target_backend": "http://${ENV:BEMP_HOST:127.0.0.1}:${ENV:BEMP_BACKEND_PORT:8010}",
     "path_rewrite_template": "^/{bank_prefix}: /bemp-served/{bank_prefix}",
     "banks": {
       "hnnxbank": {
         "proxy_path": "/hnnxbank",
         "rewrite_to": "/bemp-served/hnnxbank",
         "config_entry": {
-          "target": "http://127.0.0.1:8010",
+          "target": "http://${ENV:BEMP_HOST:127.0.0.1}:${ENV:BEMP_BACKEND_PORT:8010}",
           "changeOrigin": true,
           "pathRewrite": { "^/hnnxbank": "/bemp-served/hnnxbank" }
         }

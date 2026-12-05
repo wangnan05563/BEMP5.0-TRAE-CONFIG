@@ -10,7 +10,7 @@
 
 用法:
   python scripts/check_templates.py
-  python scripts/check_templates.py --output d:/code/QJ/BEMP5.0DEV/output/_template-manifest.json
+  python scripts/check_templates.py --output output/_template-manifest.json
 """
 import argparse
 import hashlib

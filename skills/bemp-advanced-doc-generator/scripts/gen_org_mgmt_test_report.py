@@ -4,6 +4,7 @@ BEMP 河南农商银行"机构管理优化"测试报告文档生成器
 基于实际测试执行结果生成 .docx 文档，包含目录、页码、页眉页脚。
 """
 import os
+from pathlib import Path
 from datetime import datetime
 from docx import Document
 from docx.shared import Pt, Cm, RGBColor, Inches
@@ -12,7 +13,9 @@ from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
-OUTPUT_DIR = r"d:\code\QJ\BEMP5.0DEV\aotutests-devtools\delivery\机构管理优化"
+# 工作区根：优先环境变量（_shared 真值），否则按 <workspace>/.trae/skills/<skill>/scripts 结构反推
+PROJECT_ROOT = Path(os.environ.get("BEMP_WORKSPACE_ROOT") or Path(__file__).resolve().parents[4])
+OUTPUT_DIR = str(PROJECT_ROOT / "aotutests-devtools" / "delivery" / "机构管理优化")
 OUTPUT_FILE = os.path.join(OUTPUT_DIR, "机构管理优化-测试报告-v1.docx")
 
 # ===================== 样式工具函数（复用设计文档脚本） =====================

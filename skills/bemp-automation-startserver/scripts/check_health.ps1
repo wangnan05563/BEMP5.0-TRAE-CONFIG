@@ -3,6 +3,17 @@ $ts = "20260814_013139"
 $sb = New-Object System.Text.StringBuilder
 function Log($m){ [void]$sb.AppendLine($m) }
 
+# 工具路径与端口统一取自 _shared/env-config.json（环境变量优先），避免机器迁移后脚本失效
+. (Join-Path $PSScriptRoot '..\..\_shared\Resolve-EnvConfig.ps1')
+$redisCli     = Resolve-EnvPlaceholder '${ENV:REDIS_CLI}'
+$zkExe        = Resolve-EnvPlaceholder '${ENV:ZOOKEEPER_EXE}'
+$zkCli        = Join-Path (Split-Path -Parent $zkExe) 'zkCli.cmd'
+$redisPort    = Resolve-EnvPlaceholder '${ENV:BEMP_REDIS_PORT:6379}'
+$zkPort       = Resolve-EnvPlaceholder '${ENV:BEMP_ZK_PORT:21811}'
+$backendPort  = Resolve-EnvPlaceholder '${ENV:BEMP_BACKEND_PORT:8010}'
+$adapterPort  = Resolve-EnvPlaceholder '${ENV:BEMP_ADAPTER_PORT:8090}'
+$frontendPort = Resolve-EnvPlaceholder '${ENV:BEMP_FRONTEND_PORT:8091}'
+
 function PortListen($p){
   try { $c=Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue; if($c){return $true} } catch {}
   return $false
@@ -15,26 +26,26 @@ Start-Sleep -Seconds $wait
 
 # 1) ports
 Log("=== PORTS ===")
-foreach($p in @(6379,2181,8010,8090,8091)){
+foreach($p in @($redisPort,$zkPort,$backendPort,$adapterPort,$frontendPort)){
   if(PortListen $p){ Log("PORT $p LISTENING") } else { Log("PORT $p NOT LISTENING") }
 }
 
 # 2) Redis health
 Log("=== REDIS ===")
 try {
-  $r = & "D:\code\Redis-x64-5.0.14.1\redis-cli.exe" -p 6379 ping 2>&1
+  $r = & $redisCli -p $redisPort ping 2>&1
   Log("redis ping -> $r")
 } catch { Log("redis-cli error: $_") }
 
 # 3) ZooKeeper health
 Log("=== ZOOKEEPER ===")
 try {
-  $zk = echo ruok | & "D:\code\apache-zookeeper-3.8.3-bin\bin\zkCli.sh" 2>&1
+  $zk = echo ruok | & $zkCli 2>&1
   Log("zk ruok attempt done (see log file for detail)")
 } catch { Log("zk check skipped: $_") }
 # alternative: nc ruok
 try {
-  $nc = (echo "ruok") | & "D:\code\apache-zookeeper-3.8.3-bin\bin\zkServer.cmd" status 2>&1
+  $nc = (echo "ruok") | & $zkExe status 2>&1
 } catch {}
 
 # 4) SpringBoot readiness (look for "Started" banner)

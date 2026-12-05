@@ -1192,7 +1192,7 @@ async function generateOutlineDesign(options, outputDir, profile, jsonMode) {
             let requirementText = null;
             const reqPath = options.requirementPath || options.requirementMd;
             console.log('    [uml-debug] reqPath=' + JSON.stringify(reqPath) + ' exists=' + (reqPath ? fs.existsSync(reqPath) : 'no') + ' stat=' + (reqPath && fs.existsSync(reqPath) ? (fs.statSync(reqPath).isFile() ? 'file' : (fs.statSync(reqPath).isDirectory() ? 'DIR' : '?')) : 'N/A'));
-            try { fs.appendFileSync('d:/code/QJ/BEMP5.0DEV/output/uml_debug.log', '[' + new Date().toISOString() + '] reqPath=' + JSON.stringify(reqPath) + ' exists=' + (reqPath ? fs.existsSync(reqPath) : 'no') + ' stat=' + (reqPath && fs.existsSync(reqPath) ? (fs.statSync(reqPath).isFile() ? 'file' : (fs.statSync(reqPath).isDirectory() ? 'DIR' : '?')) : 'N/A') + '\n'); } catch(e){}
+            try { fs.appendFileSync(path.join(process.env.BEMP_WORKSPACE_ROOT || path.resolve(__dirname, '../../../..'), 'output', 'uml_debug.log'), '[' + new Date().toISOString() + '] reqPath=' + JSON.stringify(reqPath) + ' exists=' + (reqPath ? fs.existsSync(reqPath) : 'no') + ' stat=' + (reqPath && fs.existsSync(reqPath) ? (fs.statSync(reqPath).isFile() ? 'file' : (fs.statSync(reqPath).isDirectory() ? 'DIR' : '?')) : 'N/A') + '\n'); } catch(e){}
             if (reqPath && fs.existsSync(reqPath)) {
                 try {
                     requirementText = fs.readFileSync(reqPath, 'utf-8');

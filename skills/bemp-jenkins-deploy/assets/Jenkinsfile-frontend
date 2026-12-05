@@ -2,6 +2,8 @@
 // 版本: 6.0.0 (凭据外部化 + health-check集成 + 自动回滚)
 // 描述: 实现BEMP前端项目从代码拉取到Nginx部署的全流程自动化部署
 // 配置: 所有环境变量直接在 environment 块中定义
+// 约定: environment 中的路径默认值须与 _shared/env-config.json（environmentDefaults）保持一致；
+//       机器/银行环境变化时先更新 _shared，再同步本模板默认值，禁止只改本文件导致双真值漂移。
 
 pipeline {
     agent {
@@ -35,27 +37,27 @@ pipeline {
         GIT_RETRY_COUNT = '3'
 
         // ---- Node.js配置 ----
-        NODE_HOME = 'D:/code/nodejs14'
-        NODE_EXE = 'D:/code/nodejs14/node.exe'
+        NODE_HOME = 'D:/tools/nodejs14'
+        NODE_EXE = 'D:/tools/nodejs14/node.exe'
         WORK_DIR = '.'
 
         // ---- SonarQube配置 ----
-        JAVA_HOME_SONAR = 'D:/code/Java/jdk-25.0.1'
-        SONAR_SCANNER_HOME = 'D:/code/sonar/sonar-scanner-8.0.1.6346-windows-x64'
+        JAVA_HOME_SONAR = 'D:/tools/Java/jdk-25.0.1'
+        SONAR_SCANNER_HOME = 'D:/tools/sonar/sonar-scanner-8.0.1.6346-windows-x64'
         SONAR_SERVER_URL = 'http://localhost:9000'
         SONAR_PROJECT_KEY = 'bemp-frontend'
         SONAR_TOKEN = credentials('bemp-sonar-token')
 
         // ---- 前端部署配置 ----
-        CURRENT_WAR = 'D:/code/nginx-1.12.2/html/bemp-web'
+        CURRENT_WAR = 'D:/tools/nginx-1.12.2/html/bemp-web'
         SOURCE_WAR = 'bemp-web'
-        TARGET_DIR = 'D:/code/nginx-1.12.2/html'
-        BACKUP_DIR = 'D:/code/nginx-1.12.2/html/backup'
+        TARGET_DIR = 'D:/tools/nginx-1.12.2/html'
+        BACKUP_DIR = 'D:/tools/nginx-1.12.2/html/backup'
         MAX_BACKUPS = '3'
 
         // ---- Nginx配置 ----
-        NGINX_EXE = 'D:/code/nginx-1.12.2/nginx.exe'
-        NGINX_HOME = 'D:/code/nginx-1.12.2'
+        NGINX_EXE = 'D:/tools/nginx-1.12.2/nginx.exe'
+        NGINX_HOME = 'D:/tools/nginx-1.12.2'
         NGINX_PORT = '8091'
         NGINX_TIMEOUT = '60'
         HEALTH_CHECK_URL = 'http://localhost:8091'

@@ -1,4 +1,4 @@
-﻿﻿# run-sonar-scanner.ps1
+﻿# run-sonar-scanner.ps1
 # SonarQube MCP 不可用时的降级扫描脚本
 # 使用 sonar-scanner 命令行工具执行代码质量扫描
 
@@ -49,15 +49,15 @@ $ScannerBin = Join-Path $ScannerHome $Config.sonar_scanner.scanner_bin
 $SonarHost = Resolve-SqPlaceholder $Config.sonarqube_server.host
 $SonarPort = $Config.sonarqube_server.port
 
-# 如果参数未提供，使用配置默认值
+# 如果参数未提供，使用配置默认值（project.* 均为 ${ENV:VAR} 占位符，必须解析后使用，否则会拿字面量拼路径）
 if ($ProjectKey -eq "") {
     $ProjectKey = Resolve-SqPlaceholder $Config.sonar_scanner.default_project_key
     if ($ProjectKey -eq "") {
-        $ProjectKey = $Config.project.key
+        $ProjectKey = Resolve-SqPlaceholder $Config.project.key
     }
 }
 if ($ProjectName -eq "") {
-    $ProjectName = $Config.project.name
+    $ProjectName = Resolve-SqPlaceholder $Config.project.name
 }
 if ($Sources -eq "") {
     $Sources = $Config.sonar_scanner.default_sources
@@ -117,7 +117,7 @@ if (-not (Test-Path $ScannerBin)) {
 # 生成 sonar-project.properties 配置
 # 双引号内引用对象属性必须用 $() 子表达式，否则 $Config 会被整体内插成对象ToString、后续属性沦为字面量，
 # 导致 ProjectRoot 指向不存在的哈希表文本路径（2026-09-01 实测 EXECUTION FAILURE 根因之一）
-$ProjectRoot = Join-Path $SkillRoot "..\..\..\$($Config.project.base_path)"
+$ProjectRoot = Join-Path $SkillRoot "..\..\..\$(Resolve-SqPlaceholder $Config.project.base_path)"
 $PropertiesFile = Join-Path $ProjectRoot "sonar-project.properties"
 
 Write-Host "生成扫描配置: $PropertiesFile"

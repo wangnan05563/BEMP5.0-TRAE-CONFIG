@@ -8,6 +8,7 @@ BEMP 河南农信"反洗钱功能优化（HNNS-EB-STD-REQ-002，PRD v3.4.8）全
 AML4-RT-20260829-02 / antimoney_e2e_regression_20260830_v1.md / DEF-02-03-变更处置.sql。
 """
 import os
+from pathlib import Path
 from docx import Document
 from docx.shared import Pt, Cm, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
@@ -15,7 +16,9 @@ from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
-OUTPUT_DIR = r"d:\code\QJ\BEMP5.0DEV\docs\delivery\反洗钱功能优化"
+# 工作区根：优先环境变量（_shared 真值），否则按 <workspace>/.trae/skills/<skill>/scripts 结构反推
+PROJECT_ROOT = Path(os.environ.get("BEMP_WORKSPACE_ROOT") or Path(__file__).resolve().parents[4])
+OUTPUT_DIR = str(PROJECT_ROOT / "docs" / "delivery" / "反洗钱功能优化")
 OUTPUT_FILE = os.path.join(OUTPUT_DIR, "反洗钱功能优化-测试报告-v1.docx")
 
 # ===================== 样式工具函数（与 gen_aml4_design.py 先例一致） =====================

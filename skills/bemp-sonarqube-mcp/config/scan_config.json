@@ -1,16 +1,16 @@
 {
   "_envConfigNote": "路径使用 ${ENV:VAR_NAME} 占位符，运行时从环境变量解析",
-  "_bankConfigNote": "project.key/name/base_path 的实际值由 _shared/env-config.json 的 bank 节统一管理，此处仅为默认值",
+  "_bankConfigNote": "project.key/name/base_path 全部走 ${ENV:VAR} 占位符，真值由 _shared/env-config.json 的 bank/environmentDefaults 节统一管理，禁止在本文件写死银行值",
   "project": {
-    "key": "bemp-ext-hnnxbank",
-    "name": "BEMP Ext HNNXBank",
-    "base_path": "banks/ext-hnnxbank"
+    "key": "${ENV:BANK_SONAR_PROJECT_KEY}",
+    "name": "${ENV:BANK_SONAR_PROJECT_NAME}",
+    "base_path": "banks/${ENV:BANK_PROJECT_DIR}"
   },
   "sonarqube_server": {
     "java_home": "${ENV:JAVA_HOME_SONAR}",
     "install_path": "${ENV:SONARQUBE_HOME}",
     "start_script": "bin\\windows-x86-64\\StartSonar.bat",
-    "port": 9000,
+    "port": "${ENV:SONARQUBE_PORT:9000}",
     "host": "http://localhost:${ENV:SONARQUBE_PORT}",
     "startup_timeout_seconds": 120,
     "health_check_interval_seconds": 5,
@@ -21,7 +21,7 @@
     "scanner_bin": "bin\\sonar-scanner.bat",
     "project_properties_template": "sonar-project.properties.template",
     "wait_timeout_seconds": 180,
-    "default_project_key": "${PROJECT_KEY}",
+    "default_project_key": "${ENV:BANK_SONAR_PROJECT_KEY}",
     "default_sources": "src/main/java"
   },
   "mcp_check": {
@@ -47,7 +47,7 @@
     "_tokenResolutionDoc": "mcp_process_env = MCP server 进程的环境块（W9-02 实战：shell 会话中配置文件引用的 sqa_ Token 已 401 失效，但 MCP server 启动时注入进程环境的有效 Token 实测 200 认证通过）。配置文件/会话环境变量失效时，优先探测 MCP server 进程环境块中的 SONARQUBE_TOKEN；提取的 Token 属敏感信息，仅入内存使用，禁止写回任何配置文件或临时明文文件落盘残留",
     "project_key_probe": {
       "enabled": true,
-      "api_endpoint": "${ENV:SONARQUBE_HOST}/api/projects/search",
+      "api_endpoint": "http://${ENV:BEMP_HOST:127.0.0.1}:${ENV:SONARQUBE_PORT:9000}/api/projects/search",
       "match_mode": "exact_then_prefix"
     },
     "cli_fallback": {

@@ -1,8 +1,16 @@
 ﻿$logDir = Join-Path $PSScriptRoot '..\logs'
-$rcli = "D:\code\Redis-x64-5.0.14.1\redis-cli.exe"
-$rdbDir = "D:\code\Redis-x64-5.0.14.1\rdb"
 $out = New-Object System.Text.StringBuilder
 function L($m){ [void]$out.AppendLine($m) }
+
+# 工具路径与端口统一取自 _shared/env-config.json（环境变量优先）
+. (Join-Path $PSScriptRoot '..\..\_shared\Resolve-EnvConfig.ps1')
+$rcli         = Resolve-EnvPlaceholder '${ENV:REDIS_CLI}'
+$rdbDir       = Resolve-EnvPlaceholder '${ENV:REDIS_DATA_DIR}'
+$redisPort    = Resolve-EnvPlaceholder '${ENV:BEMP_REDIS_PORT:6379}'
+$backendPort  = Resolve-EnvPlaceholder '${ENV:BEMP_BACKEND_PORT:8010}'
+$adapterPort  = Resolve-EnvPlaceholder '${ENV:BEMP_ADAPTER_PORT:8090}'
+$frontendPort = Resolve-EnvPlaceholder '${ENV:BEMP_FRONTEND_PORT:8091}'
+$bempHost     = Resolve-EnvPlaceholder '${ENV:BEMP_HOST:127.0.0.1}'
 
 # detect latest batch
 $sf = Get-ChildItem -Path $logDir -Filter "_supervise_start_*.txt" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
@@ -18,13 +26,13 @@ function Wait-Port($port,$max){
   }
   return $false
 }
-L("Served(8010)    : $(Wait-Port 8010 420)")
-L("Adapter(8090)   : $(Wait-Port 8090 420)")
-L("Frontend(8091)  : $(Wait-Port 8091 600)")
+L("Served($backendPort)    : $(Wait-Port $backendPort 420)")
+L("Adapter($adapterPort)   : $(Wait-Port $adapterPort 420)")
+L("Frontend($frontendPort)  : $(Wait-Port $frontendPort 600)")
 # frontend http
 $feOK=$false
 for($i=0;$i -lt 30;$i++){
-  try { $r=Invoke-WebRequest -Uri "http://127.0.0.1:8091/" -TimeoutSec 15 -UseBasicParsing -ErrorAction Stop; if($r.StatusCode -eq 200){ L("Frontend HTTP 200 ($(($r.Content).Length)b)"); $feOK=$true; break } }
+  try { $r=Invoke-WebRequest -Uri "http://${bempHost}:$frontendPort/" -TimeoutSec 15 -UseBasicParsing -ErrorAction Stop; if($r.StatusCode -eq 200){ L("Frontend HTTP 200 ($(($r.Content).Length)b)"); $feOK=$true; break } }
   catch { }
   Start-Sleep -Seconds 20
 }
@@ -53,7 +61,7 @@ if (Test-Path $rdbDir) {
   L("rdb 目录内容: $(($items | ForEach-Object { "$($_.Name)($($_.Length)b)" }) -join ', ')")
 }
 # trigger a save and inspect
-try { $r=& $rcli -p 6379 SAVE 2>&1; L("SAVE -> $r") } catch { L("SAVE error: $_") }
+try { $r=& $rcli -p $redisPort SAVE 2>&1; L("SAVE -> $r") } catch { L("SAVE error: $_") }
 Start-Sleep -Seconds 2
 if (Test-Path $rdbDir) {
   $items = Get-ChildItem -Path $rdbDir
@@ -69,7 +77,7 @@ if ($ts) {
   }
 }
 # stop-writes state
-try { $g=& $rcli -p 6379 CONFIG GET stop-writes-on-bgsave-error 2>&1; L("stop-writes-on-bgsave-error -> $($g -join ' ')") } catch { L("CONFIG GET error: $_") }
+try { $g=& $rcli -p $redisPort CONFIG GET stop-writes-on-bgsave-error 2>&1; L("stop-writes-on-bgsave-error -> $($g -join ' ')") } catch { L("CONFIG GET error: $_") }
 
 [System.IO.File]::WriteAllText((Join-Path $logDir "_verify_fixes.txt"), $out.ToString(), [System.Text.UTF8Encoding]::new($false))
 L("")

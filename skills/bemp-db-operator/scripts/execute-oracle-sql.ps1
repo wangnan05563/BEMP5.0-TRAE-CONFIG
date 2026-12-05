@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Oracle SQL*Plus 执行封装脚本
 .DESCRIPTION

@@ -215,7 +215,7 @@ Output:
 1. **确认输入**：确认SQL脚本目录路径，如用户未指定则使用配置默认值
 2. **执行脚本**：
    ```bash
-   python scripts/analyze_sql_changes.py --project-root d:\code\QJ\BEMP5.0DEV
+   python scripts/analyze_sql_changes.py --project-root $env:BEMP_WORKSPACE_ROOT
    ```
 3. **检查输出**：验证生成的Excel包含3个Sheet且数据行数 > 0
 4. **补充人工列**：提醒用户填写"是否影响下游"和"核心是否已升级"列

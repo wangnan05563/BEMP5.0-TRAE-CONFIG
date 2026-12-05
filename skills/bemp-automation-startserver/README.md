@@ -93,16 +93,18 @@ cd scripts/
 ```json
 {
   "globalPaths": {
-    "workspaceRoot": "d:\\code\\QJ\\BEMP5.0DEV",
-    "banksProjectPath": "d:\\code\\QJ\\BEMP5.0DEV\\banks\\ext-${ENV:BANK_PROJECT_DIR}",
-    "frontendProjectPath": "d:\\code\\QJ\\BEMP5.0DEV\\frontend",
-    "traePath": "F:\\Program Files\\Trae CN\\Trae CN.exe",
-    "javaHome": "D:\\code\\Java\\jdk1.8.0_341",
-    "nodePath": "D:\\code\\nodejs14\\node.exe",
-    "mavenPath": "D:\\code\\apache-maven-3.6.3\\bin\\mvn.cmd"
+    "workspaceRoot": "${ENV:BEMP_WORKSPACE_ROOT}",
+    "banksProjectPath": "${ENV:BEMP_WORKSPACE_ROOT}\\banks\\${ENV:BANK_PROJECT_DIR}",
+    "frontendProjectPath": "${ENV:BEMP_WORKSPACE_ROOT}\\frontend",
+    "traePath": "${ENV:TRAE_PATH}",
+    "javaHome": "${ENV:JAVA_HOME}",
+    "nodePath": "${ENV:NODE_PATH}",
+    "mavenPath": "${ENV:MAVEN_PATH}"
   }
 }
 ```
+
+> 上例为占位符写法；真值统一由 `_shared/env-config.json` 的 environmentDefaults 提供（或同名环境变量覆盖），技能配置文件禁止回写真值。
 
 ### 服务配置
 
@@ -112,13 +114,13 @@ cd scripts/
     "redis": {
       "enabled": true,
       "name": "Redis",
-      "executable": "D:\\code\\Redis-x64-5.0.14.1\\redis-server.exe",
+      "executable": "${ENV:REDIS_EXE}",
       "port": 6379
     },
     "zookeeper": {
       "enabled": true,
       "name": "ZooKeeper",
-      "executable": "D:\\code\\apache-zookeeper-3.8.3-bin\\bin\\zkServer.cmd",
+      "executable": "${ENV:ZOOKEEPER_EXE}",
       "port": 2181
     },
     "served": {
@@ -263,7 +265,7 @@ Frontend          8091 [--] Stopped
 当 WAR 文件不存在时，需要手动编译项目：
 
 ```powershell
-cd d:\code\QJ\BEMP5.0DEV\banks\ext-${ENV:BANK_PROJECT_DIR}
+cd $env:BEMP_WORKSPACE_ROOT\banks\ext-${ENV:BANK_PROJECT_DIR}
 
 # 编译 Served 后端
 mvn clean install -DskipTests=true -pl ${ENV:BANK_MODULE_PREFIX}served-deploy -am

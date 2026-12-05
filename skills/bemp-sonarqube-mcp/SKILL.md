@@ -92,8 +92,8 @@ cd scripts/
 
 | 配置项 | 默认值 | 说明 |
 |--------|--------|------|
-| java_home | D:\code\Java\jdk-25.0.1 | SonarQube 运行所需的 JDK 路径 |
-| install_path | D:\code\sonar\sonarqube-26.1.0.118079 | SonarQube 安装目录 |
+| java_home | ${ENV:JAVA_HOME_SONAR} | SonarQube 运行所需的 JDK 路径（真值见 _shared/env-config.json） |
+| install_path | ${ENV:SONARQUBE_HOME} | SonarQube 安装目录（真值见 _shared/env-config.json） |
 | start_script | bin\windows-x86-64\StartSonar.bat | 启动脚本相对路径 |
 | port | 9000 | SonarQube 服务端口 |
 | host | http://localhost:9000 | SonarQube 服务地址 |

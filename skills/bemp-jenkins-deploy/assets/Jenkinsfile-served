@@ -2,6 +2,8 @@
 // 版本: 6.0.0 (凭据外部化 + health-check集成 + 并行启动 + 自动回滚)
 // 描述: 实现BEMP后端项目从代码拉取到服务启动的全流程自动化部署
 // 配置: 所有环境变量直接在 environment 块中定义
+// 约定: environment 中的路径默认值须与 _shared/env-config.json（environmentDefaults）保持一致；
+//       机器/银行环境变化时先更新 _shared，再同步本模板默认值，禁止只改本文件导致双真值漂移。
 
 pipeline {
     agent {
@@ -40,14 +42,14 @@ pipeline {
         GIT_RETRY_COUNT = '3'
 
         // ---- Maven构建配置 ----
-        JAVA_HOME_BUILD = 'D:/code/Java/jdk1.8.0_341'
-        MAVEN_HOME = 'D:/code/apache-maven-3.6.3'
-        MAVEN_SETTINGS = 'D:/code/apache-maven-3.6.3/conf/settings-Artifactory.xml'
+        JAVA_HOME_BUILD = 'D:/tools/Java/jdk1.8.0_341'
+        MAVEN_HOME = 'D:/tools/apache-maven-3.6.3'
+        MAVEN_SETTINGS = 'D:/tools/apache-maven-3.6.3/conf/settings-Artifactory.xml'
         POM_PATH = 'pom.xml'
 
         // ---- SonarQube配置 ----
-        JAVA_HOME_SONAR = 'D:/code/Java/jdk-25.0.1'
-        SONAR_SCANNER_HOME = 'D:/code/sonar/sonar-scanner-8.0.1.6346-windows-x64'
+        JAVA_HOME_SONAR = 'D:/tools/Java/jdk-25.0.1'
+        SONAR_SCANNER_HOME = 'D:/tools/sonar/sonar-scanner-8.0.1.6346-windows-x64'
         SONAR_SERVER_URL = 'http://localhost:9000'
         SONAR_PROJECT_KEY = 'bemp-ext-hnnxbank'
         SONAR_TOKEN = credentials('bemp-sonar-token')
@@ -65,10 +67,10 @@ pipeline {
         CONFIG_REPLACE_FILES = 'application.properties'
 
         // ---- 依赖服务 ----
-        REDIS_EXE = 'D:/code/Redis-x64-5.0.14.1/redis-server.exe'
+        REDIS_EXE = 'D:/tools/Redis-x64-5.0.14.1/redis-server.exe'
         REDIS_PORT = '6379'
         REDIS_TIMEOUT = '30'
-        ZOOKEEPER_EXE = 'D:/code/apache-zookeeper-3.8.3-bin/bin/zkServer.cmd'
+        ZOOKEEPER_EXE = 'D:/tools/apache-zookeeper-3.8.3-bin/bin/zkServer.cmd'
         ZOOKEEPER_PORT = '2181'
         ZOOKEEPER_TIMEOUT = '60'
 

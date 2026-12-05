@@ -14,6 +14,7 @@ design-pipeline.yaml precedent-script 模式，keep_as_precedent）。
   5. sonar 扫描报告 + 后端代码走查报告（2026-08-31）
 """
 import os
+from pathlib import Path
 from docx import Document
 from docx.shared import Pt, Cm, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
@@ -21,7 +22,9 @@ from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
-OUTPUT_DIR = r"d:\code\QJ\BEMP5.0DEV\docs\delivery\反洗钱签收校验"
+# 工作区根：优先环境变量（_shared 真值），否则按 <workspace>/.trae/skills/<skill>/scripts 结构反推
+PROJECT_ROOT = Path(os.environ.get("BEMP_WORKSPACE_ROOT") or Path(__file__).resolve().parents[4])
+OUTPUT_DIR = str(PROJECT_ROOT / "docs" / "delivery" / "反洗钱签收校验")
 OUTPUT_FILE = os.path.join(OUTPUT_DIR, "HNNS-EB-STD-REQ-002-反洗钱签收校验-详细设计说明书-20260831.docx")
 
 # ===================== 样式工具函数（与 gen_aml4_design.py 先例一致） =====================

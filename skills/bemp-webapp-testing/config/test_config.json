@@ -16,12 +16,12 @@
       "description": "Node.js前端开发服务器"
     },
     "redis": {
-      "port": "${ENV:BEMP_BACKEND_PORT_REDIS:6379}",
+      "port": "${ENV:BEMP_REDIS_PORT:6379}",
       "required": true,
       "description": "Redis缓存数据库"
     },
     "zookeeper": {
-      "port": "${ENV:BEMP_BACKEND_PORT_ZK:2181}",
+      "port": "${ENV:BEMP_ZK_PORT:21811}",
       "required": true,
       "description": "ZooKeeper分布式协调服务"
     }

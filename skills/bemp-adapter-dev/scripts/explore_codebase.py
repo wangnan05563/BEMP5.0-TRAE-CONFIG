@@ -4,7 +4,7 @@ BEMP 适配器 MessageConverter 代码探索脚本
 支持多银行报文风格识别（XML/JSON+基类/JSON直通）
 
 用法:
-    python explore_codebase.py --bank hnnxbank --pice PICE070701 --root D:/code/QJ/BEMP5.0DEV
+    python explore_codebase.py --bank hnnxbank --pice PICE070701 --root .
 
 环境变量:
     BEMP_ROOT  - 项目根目录（优先级低于 --root 参数）

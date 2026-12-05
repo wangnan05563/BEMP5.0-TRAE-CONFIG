@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     BEMP Skills Global Environment Config Resolver
 .DESCRIPTION
@@ -31,12 +31,15 @@ function Resolve-EnvPlaceholder {
 
     if ([string]::IsNullOrEmpty($Value)) { return $Value }
 
-    $pattern = '\$\{ENV:([A-Za-z_][A-Za-z0-9_]*)\}'
+    # 与 load-config.js / load_config.py 对齐：同时支持 ${ENV:VAR} 与 ${ENV:VAR:内联默认值}
+    # 内联默认值可能含 ':'（如 Windows 盘符路径），用 [^}]* 整体捕获，不做冒号切分
+    $pattern = '\$\{ENV:([A-Za-z_][A-Za-z0-9_]*)(?::([^}]*))?\}'
     $result = $Value
 
     $matches = [regex]::Matches($Value, $pattern)
     foreach ($m in $matches) {
         $varName = $m.Groups[1].Value
+        $inlineDefault = if ($m.Groups[2].Success) { $m.Groups[2].Value } else { $null }
         $envVal = [Environment]::GetEnvironmentVariable($varName)
 
         if ([string]::IsNullOrEmpty($envVal)) {
@@ -47,6 +50,11 @@ function Resolve-EnvPlaceholder {
                     $envVal = $defaultVal.Value
                 }
             }
+        }
+
+        # 解析优先级：环境变量 > environmentDefaults > inline default
+        if ([string]::IsNullOrEmpty($envVal) -and $null -ne $inlineDefault) {
+            $envVal = $inlineDefault
         }
 
         if ([string]::IsNullOrEmpty($envVal)) {

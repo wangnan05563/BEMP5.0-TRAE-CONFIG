@@ -35,7 +35,7 @@ bat """
 
 ```groovy
 environment {
-    REDIS_EXE = 'D:/code/Redis-x64-5.0.14.1/redis-server.exe'
+    REDIS_EXE = '${ENV:REDIS_EXE}'
     REDIS_PORT = '6379'
     REDIS_TIMEOUT = '30'
 }
@@ -88,7 +88,7 @@ stage('8. Redis服务启动') {
 ### Windows 手动启动
 
 ```batch
-cd /d D:\code\Redis-x64-5.0.14.1
+cd /d "%REDIS_HOME%"
 redis-server.exe
 ```
 
@@ -100,7 +100,7 @@ redis-server.exe
 
 ```groovy
 environment {
-    ZOOKEEPER_EXE = 'D:/code/apache-zookeeper-3.8.3-bin/bin/zkServer.cmd'
+    ZOOKEEPER_EXE = '${ENV:ZOOKEEPER_EXE}'
     ZOOKEEPER_PORT = '2181'
     ZOOKEEPER_TIMEOUT = '60'
 }
@@ -153,7 +153,7 @@ stage('9. Zookeeper服务启动') {
 ### Windows 手动启动
 
 ```batch
-cd /d D:\code\apache-zookeeper-3.8.3-bin\bin
+cd /d "%ZOOKEEPER_HOME%\bin"
 zkServer.cmd
 ```
 
@@ -165,8 +165,8 @@ zkServer.cmd
 
 ```groovy
 environment {
-    JAVA_HOME_BUILD = 'D:/code/Java/jdk1.8.0_341'
-    BEMP_SERVED_HOME = 'D:/code/QJ/bempDeploy/bemp-served/WEB-INF/classes'
+    JAVA_HOME_BUILD = '${ENV:JAVA_HOME}'
+    BEMP_SERVED_HOME = '${ENV:BEMP_DEPLOY_DIR}/bemp-served/WEB-INF/classes'
     BEMP_SERVED_PORT = '8010'
     BEMP_SERVED_TIMEOUT = '600'
     HEALTH_CHECK_URL = 'http://localhost:8010/bemp-served/health'
@@ -252,8 +252,8 @@ stage('10. bemp-served服务启动') {
 ### Windows 手动启动
 
 ```batch
-cd /d D:\code\QJ\bempDeploy\bemp-served\WEB-INF\classes
-set JAVA_HOME=D:\code\Java\jdk1.8.0_341
+cd /d "%BEMP_DEPLOY_DIR%\bemp-served\WEB-INF\classes"
+set JAVA_HOME=%JAVA_HOME_BUILD%
 set PATH=%JAVA_HOME%\bin;%PATH%
 set JVM_OPTS=-server -Xms2048m -Xmx4096m -XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=512m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=../tmp/heap.dump
 java %JVM_OPTS% -cp ../classes;../lib/* com.hundsun.bemp.BempServedAppStarter
@@ -267,8 +267,8 @@ java %JVM_OPTS% -cp ../classes;../lib/* com.hundsun.bemp.BempServedAppStarter
 
 ```groovy
 environment {
-    NGINX_EXE = 'D:/code/nginx-1.12.2/nginx.exe'
-    NGINX_HOME = 'D:/code/nginx-1.12.2'
+    NGINX_EXE = '${ENV:NGINX_HOME}/nginx.exe'
+    NGINX_HOME = '${ENV:NGINX_HOME}'
     NGINX_PORT = '8091'
     NGINX_TIMEOUT = '60'
     HEALTH_CHECK_URL = 'http://localhost:8091'
@@ -332,7 +332,7 @@ stage('6. Nginx服务启动') {
 ### Windows 手动启动
 
 ```batch
-cd /d D:\code\nginx-1.12.2
+cd /d "%NGINX_HOME%"
 
 :: 测试配置
 nginx -t

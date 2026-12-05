@@ -157,12 +157,12 @@ taskkill /PID <PID> /F
 2. **恢复备份**：
 ```batch
 :: 后端回滚
-rd /s /q "D:\code\QJ\bempDeploy\bemp-served"
-xcopy "D:\code\QJ\bempDeploy\backup\bemp-served_20260426_143000" "D:\code\QJ\bempDeploy\bemp-served\" /E /I /H /Y
+rd /s /q "%BEMP_DEPLOY_DIR%\bemp-served"
+xcopy "%BEMP_DEPLOY_DIR%\backup\bemp-served_20260426_143000" "%BEMP_DEPLOY_DIR%\bemp-served\" /E /I /H /Y
 
 :: 前端回滚（解压zip备份）
-rd /s /q "D:\code\nginx-1.12.2\html\bemp-web"
-powershell -Command "Expand-Archive -Path 'D:\code\nginx-1.12.2\html\backup\bemp-web_20260426_143000.zip' -DestinationPath 'D:\code\nginx-1.12.2\html' -Force"
+rd /s /q "%NGINX_HOME%\html\bemp-web"
+powershell -Command "Expand-Archive -Path '%NGINX_HOME%\html\backup\bemp-web_20260426_143000.zip' -DestinationPath '%NGINX_HOME%\html' -Force"
 ```
 
 3. **重启服务**：参考 [服务启动模板](service-startup-templates.md)

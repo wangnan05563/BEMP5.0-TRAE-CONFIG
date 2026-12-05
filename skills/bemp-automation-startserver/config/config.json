@@ -51,7 +51,7 @@
       "name": "Redis",
       "enabled": true,
       "type": "redis",
-      "port": 6379,
+      "port": "${ENV:BEMP_REDIS_PORT:6379}",
       "executable": "${ENV:REDIS_EXE}",
       "dependencies": [],
       "healthCheck": { "type": "port", "timeoutSec": 30 }
@@ -60,7 +60,7 @@
       "name": "ZooKeeper",
       "enabled": true,
       "type": "zookeeper",
-      "port": 21811,
+      "port": "${ENV:BEMP_ZK_PORT:21811}",
       "executable": "${ENV:ZOOKEEPER_EXE}",
       "dependencies": [],
       "healthCheck": { "type": "port", "timeoutSec": 60 }
@@ -69,7 +69,7 @@
       "name": "Served",
       "enabled": true,
       "type": "springboot",
-      "port": 8010,
+      "port": "${ENV:BEMP_BACKEND_PORT:8010}",
       "mavenCommand": "install -DskipTests -am",
       "autoCompile": false,
       "dependencies": ["redis", "zookeeper"],
@@ -79,7 +79,7 @@
       "name": "Adapter",
       "enabled": true,
       "type": "springboot",
-      "port": 8090,
+      "port": "${ENV:BEMP_ADAPTER_PORT:8090}",
       "mavenCommand": "install -DskipTests -am",
       "autoCompile": false,
       "dependencies": ["redis", "zookeeper"],
@@ -89,7 +89,7 @@
       "name": "Frontend",
       "enabled": true,
       "type": "frontend",
-      "port": 8091,
+      "port": "${ENV:BEMP_FRONTEND_PORT:8091}",
       "dependencies": [],
       "healthCheck": { "type": "http", "path": "/", "expectedStatus": [200], "timeoutSec": 600 }
     }

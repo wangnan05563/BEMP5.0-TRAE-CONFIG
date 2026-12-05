@@ -2,7 +2,9 @@ const fs = require('fs');
 const path = require('path');
 
 // 读取需求文档
-const prdPath = 'd:\\code\\QJ\\BEMP5.0DEV\\docs\\prd\\02-机构管理和管理员管理功能优化.md';
+// 工作区根：优先环境变量（_shared 真值），否则按 <workspace>/.trae/skills/<skill>/scripts 结构反推
+const PROJECT_ROOT = process.env.BEMP_WORKSPACE_ROOT || path.resolve(__dirname, '../../../..');
+const prdPath = path.join(PROJECT_ROOT, 'docs', 'prd', '02-机构管理和管理员管理功能优化.md');
 const mdContent = fs.readFileSync(prdPath, 'utf-8');
 
 // 导入 RequirementAnalyzer

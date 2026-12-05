@@ -11,9 +11,9 @@
 **原因**：ZooKeeper 默认使用 `/tmp/zookeeper` 作为数据目录，Windows 上可能无权限访问。
 
 **解决方案**：
-1. 打开文件 `D:\code\apache-zookeeper-3.8.3-bin\conf\zoo.cfg`
+1. 打开文件 `D:\tools\apache-zookeeper-3.8.3-bin\conf\zoo.cfg`
 2. 找到 `dataDir=/tmp/zookeeper`
-3. 修改为 `dataDir=D:\\code\\zookeeper-data`
+3. 修改为 `dataDir=${ENV:ZOOKEEPER_DATA_DIR}`（真值见 _shared/env-config.json 的 ZOOKEEPER_DATA_DIR）
 4. 保存并重启 ZooKeeper
 
 ## 2. ZooKeeper AdminServer 端口冲突（8080）
@@ -38,7 +38,7 @@ admin.serverPort=8088
 
 **解决方案**：预先编译项目
 ```powershell
-cd d:\code\QJ\BEMP5.0DEV\banks\ext-${ENV:BANK_PROJECT_DIR}
+cd $env:BEMP_WORKSPACE_ROOT\banks\ext-${ENV:BANK_PROJECT_DIR}
 mvn clean install -DskipTests=true -pl ${ENV:BANK_MODULE_PREFIX}served-deploy -am
 ```
 
@@ -53,7 +53,7 @@ mvn clean install -DskipTests=true -pl ${ENV:BANK_MODULE_PREFIX}served-deploy -a
 {
   "services": {
     "frontend": {
-      "nodePath": "D:\\code\\nodejs14\\node.exe"
+      "nodePath": "${ENV:NODE_PATH}"
     }
   }
 }
@@ -112,7 +112,7 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 
 **解决方案 3 - 手动操作**：
 ```powershell
-cd d:\code\QJ\BEMP5.0DEV\frontend
+cd $env:BEMP_WORKSPACE_ROOT\frontend
 
 # 使用快速 install
 npm install --prefer-offline --no-audit --no-fund

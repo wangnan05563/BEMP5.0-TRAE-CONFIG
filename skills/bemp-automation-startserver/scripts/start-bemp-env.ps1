@@ -1,4 +1,4 @@
-# BEMP Development Environment Startup Script
+﻿# BEMP Development Environment Startup Script
 # Function: Check service status, start services in IDE or external PowerShell terminal
 # Optimized: PowerShell external terminal, config-driven defaults, unified lifecycle, dep-wait, health-check, log-tee
 

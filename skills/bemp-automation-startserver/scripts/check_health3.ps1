@@ -1,8 +1,17 @@
 ﻿$logDir = Join-Path $PSScriptRoot '..\logs'
 $ts = "20260814_093254"
-$redisCli = "D:\code\Redis-x64-5.0.14.1\redis-cli.exe"
 $out = New-Object System.Text.StringBuilder
 function L($m){ [void]$out.AppendLine($m) }
+
+# 工具路径与端口统一取自 _shared/env-config.json（环境变量优先）
+. (Join-Path $PSScriptRoot '..\..\_shared\Resolve-EnvConfig.ps1')
+$redisCli     = Resolve-EnvPlaceholder '${ENV:REDIS_CLI}'
+$redisPort    = Resolve-EnvPlaceholder '${ENV:BEMP_REDIS_PORT:6379}'
+$zkPort       = Resolve-EnvPlaceholder '${ENV:BEMP_ZK_PORT:21811}'
+$backendPort  = Resolve-EnvPlaceholder '${ENV:BEMP_BACKEND_PORT:8010}'
+$adapterPort  = Resolve-EnvPlaceholder '${ENV:BEMP_ADAPTER_PORT:8090}'
+$frontendPort = Resolve-EnvPlaceholder '${ENV:BEMP_FRONTEND_PORT:8091}'
+$bempHost     = Resolve-EnvPlaceholder '${ENV:BEMP_HOST:127.0.0.1}'
 
 function Wait-Port($port,$max){
   $t=0
@@ -14,11 +23,11 @@ function Wait-Port($port,$max){
   return $false
 }
 
-L("== 等待 Served(8010)/Adapter(8090) 端口 ==")
-$sOK = Wait-Port 8010 360
-$aOK = Wait-Port 8090 360
-L("Served(8010) listening: $sOK")
-L("Adapter(8090) listening: $aOK")
+L("== 等待 Served($backendPort)/Adapter($adapterPort) 端口 ==")
+$sOK = Wait-Port $backendPort 360
+$aOK = Wait-Port $adapterPort 360
+L("Served($backendPort) listening: $sOK")
+L("Adapter($adapterPort) listening: $aOK")
 
 # SpringBoot markers
 function Marker($name,$port){
@@ -31,19 +40,19 @@ function Marker($name,$port){
   return "${name}: not-started-yet"
 }
 L("== SpringBoot markers ==")
-L((Marker "Served" 8010))
-L((Marker "Adapter" 8090))
+L((Marker "Served" $backendPort))
+L((Marker "Adapter" $adapterPort))
 
 # Redis
 L("== Redis ==")
-try { $pong = & $redisCli -p 6379 PING 2>&1; L("PING -> $pong") } catch { L("PING error: $_") }
-try { $g = & $redisCli -p 6379 CONFIG GET stop-writes-on-bgsave-error 2>&1; L("stop-writes-on-bgsave-error -> $($g -join ' ')") } catch { L("CONFIG GET error: $_") }
+try { $pong = & $redisCli -p $redisPort PING 2>&1; L("PING -> $pong") } catch { L("PING error: $_") }
+try { $g = & $redisCli -p $redisPort CONFIG GET stop-writes-on-bgsave-error 2>&1; L("stop-writes-on-bgsave-error -> $($g -join ' ')") } catch { L("CONFIG GET error: $_") }
 
 # ZooKeeper ruok
 L("== ZooKeeper ==")
 try {
   $tcp = New-Object System.Net.Sockets.TcpClient
-  $tcp.Connect("127.0.0.1",2181)
+  $tcp.Connect($bempHost,[int]$zkPort)
   $s = $tcp.GetStream()
   $b = [System.Text.Encoding]::ASCII.GetBytes("ruok`n")
   $s.Write($b,0,$b.Length)
@@ -57,7 +66,7 @@ try {
 # Frontend HTTP
 L("== Frontend ==")
 try {
-  $r = Invoke-WebRequest -Uri "http://127.0.0.1:8091/" -TimeoutSec 30 -UseBasicParsing -ErrorAction Stop
+  $r = Invoke-WebRequest -Uri "http://${bempHost}:$frontendPort/" -TimeoutSec 30 -UseBasicParsing -ErrorAction Stop
   L("HTTP $($r.StatusCode) ($(($r.Content).Length) bytes)")
 } catch { L("HTTP error: $_") }
 

@@ -29,7 +29,8 @@ let envDefaultsCache = null;
 function envDefaults() {
   if (envDefaultsCache === null) {
     try {
-      envDefaultsCache = JSON.parse(fs.readFileSync(ENV_CONFIG_PATH, 'utf8')).environmentDefaults || {};
+      // JSON.parse 不接受 BOM；Windows 侧配置文件常带 UTF-8 BOM，读取时统一剥除
+      envDefaultsCache = JSON.parse(fs.readFileSync(ENV_CONFIG_PATH, 'utf8').replace(/^\uFEFF/, '')).environmentDefaults || {};
     } catch (e) {
       // 与 Python 版语义一致：加载失败不抛，让 resolve 阶段给出明确缺参报错
       envDefaultsCache = {};
@@ -88,7 +89,8 @@ function resolveNode(node, strict) {
 }
 
 function loadResolved(configPath, strict = true) {
-  return resolveNode(JSON.parse(fs.readFileSync(configPath, 'utf8')), strict);
+  // JSON.parse 不接受 BOM；Windows 侧配置文件常带 UTF-8 BOM，读取时统一剥除
+  return resolveNode(JSON.parse(fs.readFileSync(configPath, 'utf8').replace(/^\uFEFF/, '')), strict);
 }
 
 function getValue(configPath, dottedKey, strict = true) {

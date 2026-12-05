@@ -1,4 +1,4 @@
-# BEMP PreCheck Environment Check
+﻿# BEMP PreCheck Environment Check
 # Run from any shell: powershell.exe -ExecutionPolicy Bypass -File precheck-services.ps1
 
 $ErrorActionPreference = "Continue"

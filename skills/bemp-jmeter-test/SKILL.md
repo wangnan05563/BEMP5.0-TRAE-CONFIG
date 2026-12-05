@@ -67,7 +67,7 @@ node    "..\_shared\load-config.js"  --file "<本技能配置路径>"  --get <a.
 
 > JMeter 路径由 _shared/env-config.json 的 environmentDefaults 提供 fallback 值。
 
-若配置文件中的路径不存在，按优先级降级搜索：PATH → 常见安装目录（`D:\apache-jmeter-*`、`C:\apache-jmeter-*`）→ 提示用户手动安装。
+若配置文件中的路径不存在，按优先级降级搜索：PATH → 常见安装目录（`D:\tools\apache-jmeter-*`、`D:\apache-jmeter-*`、`C:\apache-jmeter-*`）→ 提示用户手动安装。
 
 **1.2 环境验证**
 

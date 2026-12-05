@@ -25,7 +25,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill>/scripts/cleanup_bem
 只杀 BEMP 相关进程（supervisor / bemp java / redis / 端口占用 / frontend），并校验端口释放。
 
 ## Redis 写阻塞修复（已内置）
-本机 `D:\code\Redis-x64-5.0.14.1` 的 `dump.rdb` 无写权限，Redis 后台存盘失败会触发
+本机 `D:\tools\Redis-x64-5.0.14.1` 的 `dump.rdb` 无写权限，Redis 后台存盘失败会触发
 `stop-writes-on-bgsave-error`，导致 Redis 拒绝一切写命令，连锁使 Served 队列任务报
 `MISCONF Redis is configured to save RDB snapshots...`。
 `supervise_bemp.ps1` 在 **Redis 就绪（PING=PONG）后**自动执行

@@ -36,7 +36,8 @@ def _env_defaults():
     global _env_defaults_cache
     if _env_defaults_cache is None:
         try:
-            with open(ENV_CONFIG_PATH, 'r', encoding='utf-8') as f:
+            # utf-8-sig 兼容 Windows 侧常见的 UTF-8 BOM
+            with open(ENV_CONFIG_PATH, 'r', encoding='utf-8-sig') as f:
                 _env_defaults_cache = (json.load(f).get('environmentDefaults') or {})
         except (OSError, json.JSONDecodeError):
             _env_defaults_cache = {}
@@ -98,7 +99,8 @@ def _resolve_node(node, strict):
 
 def load_resolved(config_path, strict=True):
     """读取技能配置文件并返回占位符全解析后的 dict。"""
-    with open(config_path, 'r', encoding='utf-8') as f:
+    # utf-8-sig 兼容 Windows 侧常见的 UTF-8 BOM
+    with open(config_path, 'r', encoding='utf-8-sig') as f:
         raw = json.load(f)
     return _resolve_node(raw, strict)
 

@@ -53,19 +53,19 @@
   },
   "services": {
     "redis": {
-      "port": 6379,
+      "port": "${ENV:BEMP_REDIS_PORT:6379}",
       "diagnostics": {
         "logKeywords": ["Error", "ERROR"]
       }
     },
     "zookeeper": {
-      "port": 21811,
+      "port": "${ENV:BEMP_ZK_PORT:21811}",
       "diagnostics": {
         "logKeywords": ["Error", "ERROR", "SessionExpired", "ConnectionLoss"]
       }
     },
     "served": {
-      "port": 8010,
+      "port": "${ENV:BEMP_BACKEND_PORT:8010}",
       "maxWaitSeconds": 600,
       "pollIntervalSeconds": 30,
       "depWaitSeconds": 120,
@@ -76,7 +76,7 @@
       }
     },
     "adapter": {
-      "port": 8090,
+      "port": "${ENV:BEMP_ADAPTER_PORT:8090}",
       "maxWaitSeconds": 300,
       "pollIntervalSeconds": 20,
       "depWaitSeconds": 120,
@@ -87,7 +87,7 @@
       }
     },
     "frontend": {
-      "port": 8091,
+      "port": "${ENV:BEMP_FRONTEND_PORT:8091}",
       "maxWaitSeconds": 600,
       "pollIntervalSeconds": 30,
       "maxRetries": 3,

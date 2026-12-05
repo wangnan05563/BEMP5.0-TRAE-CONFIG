@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 # run-oracle-jdbc.ps1 - Oracle JDBC write channel (DML/DDL)
 # Usage:
 #   .\run-oracle-jdbc.ps1 -SqlFile "D:\xxx.ddl.sql"          # execute sql file

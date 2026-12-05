@@ -108,7 +108,7 @@ function Resolve-JMeterPath {
     }
 
     $commonPaths = @(
-        "D:\code\Jmeter\apache-jmeter-5.6.3\bin\jmeter.bat",
+        "D:\tools\apache-jmeter-5.6.3\bin\jmeter.bat",
         "D:\apache-jmeter-5.6.3\bin\jmeter.bat",
         "C:\apache-jmeter-5.6.3\bin\jmeter.bat"
     )

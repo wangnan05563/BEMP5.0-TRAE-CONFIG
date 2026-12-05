@@ -7,7 +7,7 @@ pipeline {
     agent {
         node {
             label ''
-            customWorkspace 'D:/code/QJ/BEMP5.0DEV/banks/ext-hnnxbank'
+            customWorkspace "${ENV:BEMP_WORKSPACE_ROOT}/banks/${ENV:BANK_PROJECT_DIR}"
         }
     }
 
@@ -33,7 +33,7 @@ pipeline {
 agent {
     node {
         label ''
-        customWorkspace 'D:/code/QJ/BEMP5.0DEV/banks/ext-hnnxbank'
+        customWorkspace "${ENV:BEMP_WORKSPACE_ROOT}/banks/${ENV:BANK_PROJECT_DIR}"
     }
 }
 ```
@@ -51,10 +51,10 @@ environment {
     JAVA_TOOL_OPTIONS = '-Dfile.encoding=UTF-8'
     LANG = 'zh_CN.UTF-8'
 
-    JAVA_HOME_BUILD = 'D:/code/Java/jdk1.8.0_341'
-    MAVEN_HOME = 'D:/code/apache-maven-3.6.3'
+    JAVA_HOME_BUILD = '${ENV:JAVA_HOME}'
+    MAVEN_HOME = '${ENV:MAVEN_HOME}'
 
-    BEMP_SERVED_HOME = 'D:/code/QJ/bempDeploy/bemp-served/WEB-INF/classes'
+    BEMP_SERVED_HOME = '${ENV:BEMP_DEPLOY_DIR}/bemp-served/WEB-INF/classes'
     BEMP_SERVED_PORT = '8010'
     JVM_OPTS = '-server -Xms2048m -Xmx4096m ...'
 }
@@ -64,8 +64,8 @@ environment {
 
 | 场景 | 使用格式 | 示例 |
 |------|---------|------|
-| environment块定义 | 正斜杠 | `D:/code/QJ/bempDeploy` |
-| bat脚本执行 | 反斜杠 | `D:\code\QJ\bempDeploy` |
+| environment块定义 | 正斜杠 | `${ENV:BEMP_DEPLOY_DIR}` |
+| bat脚本执行 | 反斜杠 | `%BEMP_DEPLOY_DIR%` |
 | 路径转换 | `replace('/', '\\')` | 在bat块前转换 |
 
 ---

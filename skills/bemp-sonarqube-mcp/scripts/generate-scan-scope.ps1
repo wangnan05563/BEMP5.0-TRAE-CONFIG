@@ -19,17 +19,21 @@ if (Test-Path $sharedConfigPath) {
     $sharedConfig = Get-Content $sharedConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
 }
 
+# _shared 的 bank.* 节点本身是 ${ENV:VAR} 占位符，直接读 JSON 得到的是字面量；
+# 统一走共享解析器（环境变量 > environmentDefaults），禁止在本脚本内写死银行值
+. (Join-Path $PSScriptRoot "..\..\_shared\Resolve-EnvConfig.ps1")
+
 if ([string]::IsNullOrEmpty($ModulePath)) {
     $scanConfigPath = Join-Path $PSScriptRoot "..\config\scan_config.json"
     if (Test-Path $scanConfigPath) {
         $scanConfig = Get-Content $scanConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $ModulePath = $scanConfig.project.base_path -replace '/', '\'
+        $ModulePath = (Resolve-EnvPlaceholder $scanConfig.project.base_path) -replace '/', '\'
     } else {
         if ($sharedConfig -and $sharedConfig.bank.projectDir) {
-            $ModulePath = "banks\$($sharedConfig.bank.projectDir)"
+            $ModulePath = "banks\" + (Resolve-EnvPlaceholder $sharedConfig.bank.projectDir)
         }
         if ([string]::IsNullOrEmpty($ModulePath)) {
-            $ModulePath = "banks\ext-hnnxbank"
+            $ModulePath = "banks"
         }
     }
 }
@@ -37,10 +41,11 @@ if ([string]::IsNullOrEmpty($ModulePath)) {
 if ([string]::IsNullOrEmpty($BasePath)) {
     $BasePath = [Environment]::GetEnvironmentVariable("BEMP_WORKSPACE_ROOT")
     if ([string]::IsNullOrEmpty($BasePath) -and $sharedConfig) {
-        $BasePath = $sharedConfig.environmentDefaults.BEMP_WORKSPACE_ROOT
+        $BasePath = Resolve-EnvPlaceholder $sharedConfig.environmentDefaults.BEMP_WORKSPACE_ROOT
     }
     if ([string]::IsNullOrEmpty($BasePath)) {
-        $BasePath = "d:\code\QJ\BEMP5.0DEV"
+        # 兜底：按 <workspace>/.trae/skills/<skill>/scripts 的相对结构反推，避免写死机器绝对路径
+        $BasePath = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
     }
 }
 
@@ -49,9 +54,9 @@ Write-Host "关键词: $Keyword" -ForegroundColor Yellow
 Write-Host "模块路径: $ModulePath" -ForegroundColor Yellow
 Write-Host ""
 
-$sonarProjectKey = "bemp-ext-hnnxbank"
+$sonarProjectKey = ""
 if ($sharedConfig -and $sharedConfig.bank.sonarProjectKey) {
-    $sonarProjectKey = $sharedConfig.bank.sonarProjectKey
+    $sonarProjectKey = Resolve-EnvPlaceholder $sharedConfig.bank.sonarProjectKey
 }
 
 $searchPath = Join-Path $BasePath $ModulePath

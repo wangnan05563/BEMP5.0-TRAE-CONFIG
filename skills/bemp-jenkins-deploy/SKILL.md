@@ -70,6 +70,7 @@ environment {
 ```
 
 > 以上路径由 _shared/env-config.json 的 environmentDefaults 提供 fallback 值。示例值，实际使用时由环境变量注入。
+> `assets/Jenkinsfile-*` 中保留开箱可运行的绝对路径默认值（Jenkins 端无法读取 _shared）；修改环境时先更新 _shared，再同步模板默认值。
 
 > 配置参考：[config/bemp-deploy.yml](config/bemp-deploy.yml)
 

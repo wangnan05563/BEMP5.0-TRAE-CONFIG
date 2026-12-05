@@ -8,10 +8,10 @@
 
 ```groovy
 environment {
-    JAVA_HOME_BUILD = 'D:/code/Java/jdk1.8.0_341'
-    MAVEN_HOME = 'D:/code/apache-maven-3.6.3'
-    REDIS_EXE = 'D:/code/Redis-x64-5.0.14.1/redis-server.exe'
-    BEMP_SERVED_HOME = 'D:/code/QJ/bempDeploy/bemp-served/WEB-INF/classes'
+    JAVA_HOME_BUILD = '${ENV:JAVA_HOME}'
+    MAVEN_HOME = '${ENV:MAVEN_HOME}'
+    REDIS_EXE = '${ENV:REDIS_EXE}'
+    BEMP_SERVED_HOME = '${ENV:BEMP_DEPLOY_DIR}/bemp-served/WEB-INF/classes'
     BEMP_SERVED_PORT = '8010'
 }
 ```

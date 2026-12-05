@@ -2543,6 +2543,21 @@ VALUES ([ID], '000000', '额度中心pc.credit', 'pc.credit.accept_bank_credit_m
 COMMIT;
 ```
 
+**PARAM_TYPE 取值规则【强制】**（2026-11-13 缺陷复盘：贴现最低利率参数误设为 `'1'`）
+
+| PARAM_TYPE | 参数维护页渲染 | 适用场景 |
+|---|---|---|
+| `'0'` | 手工输入框 | 数值、金额、比例、文本等**无固定取值集**的参数（如 `hnnxbank.ce.disc_min_rate`） |
+| `'1'` | 下拉选择（按 `PARAM_GROUP_CODE` 取字典组） | 枚举、开关类参数（如是否类 `Yon`、管控模式等固定取值） |
+
+- **按参数值形态选择，不按习惯**：数值型误设为 `'1'` 时，业务参数维护页会把参数值渲染成“是否”下拉（Yon），无法录入百分比/金额，属于上线可见缺陷；
+- 开关类参数（`*_check_flag`）保持 `'1'` + 合适字典组；
+- **已执行环境的修正**：脚本为幂等 INSERT 时不会更新存量行，须追加幂等修正语句，只改类型不动业务值：
+  ```sql
+  UPDATE TM_BUSINESS_PARAMETER SET PARAM_TYPE = '0'
+   WHERE PARAM_KEY = 'hnnxbank.ce.disc_min_rate' AND LEGAL_NO = '000000' AND PARAM_TYPE = '1';
+  ```
+
 ##### 3.2.3 待办任务（TM_PEND_ITEM）
 
 ```sql

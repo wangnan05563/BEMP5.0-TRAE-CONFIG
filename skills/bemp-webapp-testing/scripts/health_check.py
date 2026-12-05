@@ -196,6 +196,9 @@ def main():
         fallback_host = os.environ.get('BEMP_HOST', defaults.get('BEMP_HOST', '127.0.0.1'))
         fallback_frontend_port = int(os.environ.get('BEMP_FRONTEND_PORT', defaults.get('BEMP_FRONTEND_PORT', '8091')))
         fallback_backend_port = int(os.environ.get('BEMP_BACKEND_PORT', defaults.get('BEMP_BACKEND_PORT', '8010')))
+        # 基础设施端口同样以 _shared/env-config.json 为唯一真值，禁止在脚本内写死
+        fallback_redis_port = int(os.environ.get('BEMP_REDIS_PORT', defaults.get('BEMP_REDIS_PORT', '6379')))
+        fallback_zk_port = int(os.environ.get('BEMP_ZK_PORT', defaults.get('BEMP_ZK_PORT', '21811')))
         config = {
             "host": fallback_host,
             "services": {
@@ -210,11 +213,11 @@ def main():
                     "required": True
                 },
                 "redis": {
-                    "port": 6379,
+                    "port": fallback_redis_port,
                     "required": True
                 },
                 "zookeeper": {
-                    "port": 2181,
+                    "port": fallback_zk_port,
                     "required": True
                 }
             }

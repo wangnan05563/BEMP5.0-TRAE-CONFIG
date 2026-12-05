@@ -1,12 +1,20 @@
-﻿﻿param(
-    # 默认值保留原脚本口径，实际调用以传参为准（禁止在命令里写死其他项目 key）
-    [string]$ProjectKey = 'bemp-ext-hnnxbank-org-management',
+﻿param(
+    # 默认项目 key 从 _shared/env-config.json 的 bank 节解析（禁止在命令里写死项目 key）
+    [string]$ProjectKey = '',
     [string]$Severities = '',
     [switch]$SinceLeakPeriod,
     [string]$OutputJson = ''
 )
 
-$uri = "http://localhost:9000/api/issues/search?componentKeys=$ProjectKey&ps=500&resolved=false"
+# 主机/端口/项目 key 统一走共享配置，避免端口或银行变化时本脚本失效
+. (Join-Path $PSScriptRoot "..\..\_shared\Resolve-EnvConfig.ps1")
+$sharedConfig = Get-GlobalEnvConfig
+$sonarBase = Resolve-EnvPlaceholder $sharedConfig.services.sonarqube.host
+if ([string]::IsNullOrEmpty($ProjectKey)) {
+    $ProjectKey = Resolve-EnvPlaceholder $sharedConfig.bank.sonarProjectKey
+}
+
+$uri = "$sonarBase/api/issues/search?componentKeys=$ProjectKey&ps=500&resolved=false"
 if ($Severities -ne '') { $uri += "&severities=$Severities" }
 if ($SinceLeakPeriod) { $uri += '&sinceLeakPeriod=true' }
 

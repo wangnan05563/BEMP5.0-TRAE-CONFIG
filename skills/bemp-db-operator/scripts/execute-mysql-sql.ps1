@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     MySQL CLI 执行封装脚本
 .DESCRIPTION

@@ -26,7 +26,7 @@ if (Test-Path $ConfigPath) {
     # 禁止向只读自动变量 $host 赋值（PS 中 $host 是宿主信息对象，上轮降级记录已点名的同类缺陷），改用 $sqHost
     $sqHost = Resolve-SqPlaceholder $sqConfig.host
     $javaHome = Resolve-SqPlaceholder $sqConfig.java_home
-    $projectKey = if ($config.project -and $config.project.key) { $config.project.key } else {
+    $projectKey = if ($config.project -and $config.project.key) { Resolve-SqPlaceholder $config.project.key } else {
         $defaults = (Get-GlobalEnvConfig).environmentDefaults
         if ($defaults -and $defaults.BANK_SONAR_PROJECT_KEY) { $defaults.BANK_SONAR_PROJECT_KEY } else { "bemp-ext-hnnxbank" }
     }

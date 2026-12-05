@@ -13,8 +13,8 @@
 ### 1.2 Agent配置
 
 空label + customWorkspace，**禁止**使用不存在的节点标签：
-- 后端：`customWorkspace 'D:/code/QJ/BEMP5.0DEV/banks/ext-hnnxbank'`
-- 前端：`customWorkspace 'D:/code/QJ/BEMP5.0DEV/frontend'`
+- 后端：`customWorkspace "${ENV:BEMP_WORKSPACE_ROOT}/banks/${ENV:BANK_PROJECT_DIR}"`
+- 前端：`customWorkspace "${ENV:BEMP_WORKSPACE_ROOT}/frontend"`
 
 ### 1.3 Options块
 
@@ -55,9 +55,9 @@ GIT_BRANCH(string,feature/hnnxbank/dev)、FORCE_OVERWRITE(boolean,true)、SKIP_S
 
 - 编码：JAVA_TOOL_OPTIONS, LANG
 - Git：GIT_REPO_URL=https://gitlab.hundsun.com/bemp/banks.git, GIT_CREDENTIALS_ID, GIT_RETRY_COUNT=3
-- Maven：JAVA_HOME_BUILD=D:/code/Java/jdk1.8.0_341, MAVEN_HOME, MAVEN_SETTINGS, POM_PATH
-- SonarQube：JAVA_HOME_SONAR=D:/code/Java/jdk-25.0.1, SONAR_SCANNER_HOME, SONAR_SERVER_URL, SONAR_PROJECT_KEY=bemp-ext-hnnxbank, SONAR_TOKEN
-- 部署：CURRENT_WAR=D:/code/QJ/bempDeploy/bemp-served, SOURCE_WAR=hnnxbank-served-deploy/target/bemp-served, TARGET_DIR, BACKUP_DIR, MAX_BACKUPS=3
+- Maven：JAVA_HOME_BUILD=${ENV:JAVA_HOME}, MAVEN_HOME, MAVEN_SETTINGS, POM_PATH
+- SonarQube：JAVA_HOME_SONAR=${ENV:JAVA_HOME_SONAR}, SONAR_SCANNER_HOME, SONAR_SERVER_URL, SONAR_PROJECT_KEY=bemp-ext-hnnxbank, SONAR_TOKEN
+- 部署：CURRENT_WAR=${ENV:BEMP_DEPLOY_DIR}/bemp-served, SOURCE_WAR=hnnxbank-served-deploy/target/bemp-served, TARGET_DIR, BACKUP_DIR, MAX_BACKUPS=3
 - 配置替换：CONFIG_REPLACE_WORKSPACE, CONFIG_REPLACE_TARGET_DIR, CONFIG_REPLACE_FILES=application.properties
 - 依赖服务：REDIS_EXE, REDIS_PORT=6379, REDIS_TIMEOUT=30, ZOOKEEPER_EXE, ZOOKEEPER_PORT=2181, ZOOKEEPER_TIMEOUT=60
 - bemp-served：BEMP_SERVED_HOME, BEMP_SERVED_PORT=8010, HEALTH_CHECK_URL, BEMP_SERVED_TIMEOUT=600, JVM_OPTS(-Xms2048m -Xmx4096m等)
@@ -136,9 +136,9 @@ GIT_BRANCH(string,feature/hnnxbank/dev)、FORCE_OVERWRITE(boolean,true)、SKIP_C
 ### 3.2 Environment分组
 
 - 编码/Git：同后端，但GIT_REPO_URL=https://gitlab.hundsun.com/bemp/frontend.git
-- Node.js：NODE_HOME=D:/code/nodejs14, NODE_EXE=D:/code/nodejs14/node.exe, WORK_DIR=.
+- Node.js：NODE_HOME=${ENV:NODE_HOME}, NODE_EXE=${ENV:NODE_PATH}, WORK_DIR=.
 - SonarQube：SONAR_PROJECT_KEY=bemp-frontend
-- 部署：CURRENT_WAR=D:/code/nginx-1.12.2/html/bemp-web, SOURCE_WAR=bemp-web, TARGET_DIR=D:/code/nginx-1.12.2/html, BACKUP_DIR, MAX_BACKUPS=3
+- 部署：CURRENT_WAR=${ENV:NGINX_HOME}/html/bemp-web, SOURCE_WAR=bemp-web, TARGET_DIR=${ENV:NGINX_HOME}/html, BACKUP_DIR, MAX_BACKUPS=3
 - Nginx：NGINX_EXE, NGINX_HOME, NGINX_PORT=8091, NGINX_TIMEOUT=60, HEALTH_CHECK_URL=http://localhost:8091
 - 元数据：BUILD_TIMESTAMP, BUILD_VERSION, GIT_COMMIT_ID, ARTIFACT_MD5
 
