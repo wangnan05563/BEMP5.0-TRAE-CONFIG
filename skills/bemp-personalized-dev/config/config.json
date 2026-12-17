@@ -256,5 +256,25 @@
       "conclusionRequiredFields": ["rule_source", "classification", "next_action"],
       "conclusionNote": "结论三要素缺一不可：规则来源（产品化基线/本期新增）+ 定性（代码缺陷/产品化既有规则）+ 下一步（修复/登记限制/修订 PRD）；缺任一项即为无效结论"
     }
+  },
+  "defectFixClosure": {
+    "_comment": "复盘沉淀：缺陷修复闭环（P31）——修复前决策澄清、范围冻结、单测补齐、部署门禁、独立角色 V 系列验证、回写；流程参数统一引用 bemp-test-common/config/requirement-baseline-flow.json，不在此重复",
+    "enabled": true,
+    "flowRef": "bemp-test-common/config/requirement-baseline-flow.json#fixVerification",
+    "decisionClarification": {
+      "required": true,
+      "triggers": ["需求未明确或多实现口径", "涉及签认/合规裁量", "影响范围超出显式缺陷描述"],
+      "method": "AskUserQuestion 提供互斥选项与推荐项；决策摘要写入修复说明与交付报告",
+      "record_fields": ["defect_id", "question", "options", "decision", "scope"]
+    },
+    "scopeFreeze": "仅修复已确认缺陷范围；相邻发现登记缺陷清单不顺手修改（对应 requirement-baseline-flow.json#decisionRules.scope_boundary_fix）",
+    "unitTest": {
+      "required": true,
+      "coverage": ["原缺陷触发分支", "正常分支", "异常/边界分支", "不误伤既有行为"],
+      "existingFailureIsolation": "模块既有无关测试失败必须在交付结果中单独列明（根因/是否本次引入），不得与本缺陷证据混淆"
+    },
+    "deployment": "复用 compileDeploy 与 bemp-automation-startserver 门禁通道；系统 JAVA_HOME 与组件要求 JDK 不一致时显式指定进程级 JAVA_HOME，并核对进程命令行 java 路径、新 jar SHA 与启动时间新鲜度",
+    "verification": "由测试侧独立角色按 flowRef 的 cases 执行 V1_baseline/V2_defect_direct/V3_normal_adjacent/V4_regression/V5_writeback；临时构造的异常状态必须恢复并回读确认",
+    "writeback": ["defects.md 状态更新", "results/统计实时复核", "任务系统 verified 回写（仅真实证据）"]
   }
 }

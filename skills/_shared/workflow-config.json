@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "BEMP 测试流程集中配置 - 阶段映射、门禁规则、回退规则、缺陷分派等流程逻辑统一管理",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "usage": "各智能体提示词和技能 SKILL.md 通过引用此配置获取流程逻辑，避免重复定义",
 
   "workflowPaths": {
@@ -135,5 +135,30 @@
       "输出版本号 -v{n+1}.docx",
       "交接声明中说明'修复了XX问题'"
     ]
+  },
+
+  "requirementBaselineFlow": {
+    "description": "基准文档驱动的全面测试/回归/缺陷修复验证流程（复盘沉淀）：阶段、判断逻辑、证据与收口参数统一由引用配置管理，本文件只做流程索引与门禁摘要",
+    "configRef": "bemp-test-common/config/requirement-baseline-flow.json",
+    "keys": {
+      "phases": "testFlow.phases",
+      "order": "testFlow.order",
+      "reEntry": "testFlow.reEntry",
+      "baselineDocuments": "baselineDocuments",
+      "decisionRules": "decisionRules",
+      "evidenceAndIsolation": "evidenceAndIsolation",
+      "deploymentFreshness": "deploymentFreshness",
+      "fixVerification": "fixVerification",
+      "multiRoundLedger": "multiRoundLedger",
+      "closeout": "closeout",
+      "applicability": "applicability"
+    },
+    "gatesSummary": {
+      "deploy_fingerprint": "source_mtime < artifact_mtime < process_start_time 成立，痕迹（SHA/PID/端口/日志）齐全；否则先重启/部署复检",
+      "evidence": "PASS 必须附可复核证据；未测量写 null 不写 0；BLOCKED 必带回归条件",
+      "fix_verify": "修复与验证角色分离；临时构造状态必须恢复并回读确认；原触发场景+正常场景+回归抽检通过",
+      "ledger": "台账ID集合、summary与优先级统计、Markdown和报告一致；旧版本快照保留且reviewRef幂等；旧风险表述已清扫；任务先get保留原文、产物存在且校验通过后回写并回读status/verified",
+      "closeout": "交付文件齐全非空、统计以实时查询为准且 results/报告/任务系统一致、证据索引路径真实存在；报告与当前台账同版本，台账校验及报告ID/统计校验FAIL=0"
+    }
   }
 }

@@ -27,7 +27,7 @@ alwaysApply: true
 | 代码同步 | bemp-implementation-engineer | bemp-git-maven-automation |
 | 代码评审修复 | bemp-personalized-developer（适配器自查由 bemp-adapter-developer） | bemp-frontend-code-review + bemp-backend-code-review |
 | 代码质量扫描 | bemp-implementation-engineer | bemp-sonarqube-mcp |
-| **启动服务** | **bemp-implementation-engineer** | **bemp-automation-startserver（强制 -PreCheck + 走 start-bemp-env.ps1）** |
+| **启动服务** | **bemp-implementation-engineer** | **bemp-automation-startserver（先独立执行 precheck-services.ps1；Agent 自动重启走 start-bemp.ps1；人工调试默认 start-bemp-env.ps1 外部窗口，当前终端诊断加 -InCurrentTerminal）** |
 | 测试用例编制/功能测试 | bemp-auto-tester | bemp-testcase-generator / bemp-webapp-testing |
 | 用例评审 | test-lead-reviewer | - |
 | 二轮调试测试 | chrome-devtools-debugger | bemp-chrome-devtools-test |
@@ -37,17 +37,24 @@ alwaysApply: true
 # 并行规则
 - 启动服务 ‖ 测试用例编制 | 前端评审 ‖ 后端评审
 - SpringBoot 依赖 Redis+ZooKeeper 就绪，Frontend 无启动依赖
-- **启动服务前必 PreCheck**；PreCheck 失败→列失败项+修复建议，不跳过启动
+- **启动服务前必执行独立 `precheck-services.ps1`**（`start-bemp-env.ps1` 无 `-PreCheck` 参数）；汇总 `FAIL>0`→停止启动，列失败项+修复建议；`WARN` 须登记
 
 # 门禁速查
 | 门禁 | 通过条件 | 不通过处理 |
 |------|---------|-----------|
 | 需求确认 | 无阻塞项 或 不涉核心流程 | 阻塞核心→等确认；可假设→标"测试假设" |
-| **启动服务** | **PreCheck PASS + 走 start-bemp-env.ps1 脚本通道 + Status 全 UP** | **脚本不可用→降级 mvn/jar+记录；PreCheck 失败→不启动；非 UP→抓日志定位** |
+| **启动服务** | **precheck-services.ps1 `FAIL=0` + 按场景走统一通道 + Status 全 UP + 致命日志 0 + 有编译/换包时新鲜度核验通过** | **PreCheck FAIL→不启动；非 UP→抓日志定位；正式脚本不可用→按下方“启动通道纪律”降级并留证** |
 | 用例评审 | 严重=0 且 主要=0 | 严重>0→回退用例编制；主要>0→执行前修复 |
 | 缺陷闭环 | P0/P1 全部修复验证通过 | P2/P3 记录"已知问题"，交付文档中列出 |
 | 代码评审修复 | 修复后原评审智能体验证通过 | 不通过→重新修复，不得跳过验证 |
 | 代码质量扫描 | SonarQube 可用+Token 有效+结果上传成功 | 服务不可用→启动；Token无效→提示配置；未上传→重扫 |
+
+# 启动通道纪律（强制）
+1. **Agent 自动启动、代码部署后重启、无人值守执行**：统一走 `bemp-automation-startserver/scripts/start-bemp.ps1 -Service <服务>`（WMI detached），不得默认使用 `start-bemp-env.ps1` 前台占用终端。
+2. **人工调试或需要独立 PowerShell 窗口实时看日志**：使用 `start-bemp-env.ps1`，**默认即外部窗口**，无需传 `-ExternalTerminal`；仅临时当前终端诊断才加 `-InCurrentTerminal`。
+3. **禁止**把 `logs/`、`.tmp/` 或单次会话临时生成的 WMI/CMD 脚本作为常规启动通道；个性化 jar 部署与私有 JVM 参数应纳入正式 profile/部署脚本。
+4. **降级例外**：仅当正式脚本不支持目标部署形态（如只替换单个个性化 jar、需保留未配置化的 `-D` 参数）或执行失败时，才可使用受限 WMI/命令行降级；必须在结果中记录：降级原因、完整命令、新 PID、日志路径、私有参数保留情况、jar SHA/大小与进程启动时间新鲜度核验。不得将“端口已监听”作为新代码已生效的证据。
+5. 重启后必须执行 `-Status`、HTTP/致命日志检查；有编译或换包时必须核验 `artifact_mtime < process_start_time` 且 `artifact_mtime >= source_mtime`。`-ForceRestart` 可能连带重启依赖，重启前先 `-Status` 评估。
 
 # 降级处理规则
 ## 智能体降级（子智能体退化循环/token 耗尽/输出不可用）

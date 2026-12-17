@@ -586,6 +586,17 @@ bemp-personalized-dev/
 - 需求方说"应该是这样"就直接改 → 若是产品化既有规则，改动将影响其他复用方，必须先溯源
 - 结论只写"已修复"不写规则来源与定性 → 下轮复盘无法追溯决策依据
 
+## 缺陷修复闭环（复盘沉淀，配置驱动）
+
+配置键：`config/config.json → defectFixClosure`（验证项与证据要求引用 `bemp-test-common/config/requirement-baseline-flow.json#fixVerification`）。
+
+1. **修复前决策澄清**（`decisionClarification`）：需求未明确/多实现口径/涉及签认裁量/范围超出缺陷描述时，先用选项式提问取得用户决策并记录（defect_id、question、options、decision、scope），再动手；不得自行选定解释。
+2. **范围冻结**（`scopeFreeze`）：只修已确认缺陷，相邻问题登记不顺手改。
+3. **单测补齐**（`unitTest`）：覆盖原触发分支、正常分支、异常/边界、不误伤既有行为；模块既有无关测试失败单独列明根因与是否本次引入。
+4. **部署门禁**（`deployment`）：复用 `compileDeploy` 与启动技能通道；系统 JAVA_HOME 与组件要求 JDK 不一致时显式指定进程级 JAVA_HOME 并核对进程命令行 java 路径、jar SHA 与启动时间新鲜度。
+5. **独立角色验证**（`verification`）：测试侧按 `fixVerification.cases` 执行 V1~V5；临时构造的异常状态必须恢复并回读确认。
+6. **回写**（`writeback`）：更新 defects.md、实时复核统计、任务系统仅在有真实证据时置 verified。
+
 ## 适用与不适用场景
 
 **适用**（满足任一即进入本技能）：

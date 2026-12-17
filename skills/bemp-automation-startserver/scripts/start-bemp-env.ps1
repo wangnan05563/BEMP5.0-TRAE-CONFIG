@@ -10,6 +10,7 @@ param(
     [switch]$QuickStart,
     [switch]$AutoRestart,
     [switch]$ExternalTerminal,
+    [switch]$InCurrentTerminal,
     [switch]$WaitForDeps,
     [string]$LaunchMode = "",
     [string]$ProfileName = "",
@@ -621,7 +622,9 @@ function Start-BempService {
     $serviceName    = $SvcConfig.name
     $serviceType    = $SvcConfig.type
     $port           = if ($SvcConfig.ports -is [array]) { $SvcConfig.ports[0] } else { $SvcConfig.port }
-    $useExternal    = $ExternalTerminal
+    # 默认走独立 PowerShell 窗口（人工调试）；-InCurrentTerminal 才占用当前终端前台运行。
+    # -ExternalTerminal 保留为兼容显式写法，与默认行为等价。
+    $useExternal    = -not $InCurrentTerminal
 
     # 终端标题
     $terminalTitle = "BEMP - $serviceName ($port)"
@@ -1230,7 +1233,7 @@ Show-Status -Config $config
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "  Each service needs its own terminal." -ForegroundColor Yellow
-Write-Host "  Command: .\start-bemp-env.ps1 -Service <name> [-QuickStart] [-ForceRestart] [-ExternalTerminal] [-WaitForDeps]" -ForegroundColor White
+Write-Host "  Command: .\start-bemp-env.ps1 -Service <name> [-QuickStart] [-ForceRestart] [-InCurrentTerminal] [-WaitForDeps] (default: external PowerShell window)" -ForegroundColor White
 Write-Host "  Status:  .\start-bemp-env.ps1 -Status" -ForegroundColor Gray
 Write-Host "========================================" -ForegroundColor Cyan
 

@@ -73,10 +73,13 @@ $workspaceRoot = Get-EffectiveValue "BEMP_WORKSPACE_ROOT"
 $servedListen = Get-NetTCPConnection -LocalPort $servedPort -State Listen -ErrorAction SilentlyContinue
 Add-Check -Service "served" -CheckName "JAVA_HOME\bin\java.exe" -Status $(if (Test-Path $javaBin) {"PASS"} else {"FAIL"}) -Detail $javaBin
 Add-Check -Service "served" -CheckName "MAVEN_PATH exists" -Status $(if (Test-Path $envDefaults.MAVEN_PATH) {"PASS"} else {"WARN"}) -Detail $envDefaults.MAVEN_PATH
-$depCheck = if ($redisListen -and $zkListen) {"PASS"} else {"FAIL"}
+# 基础设施尚未启动是首轮启动前的正常状态，只提示启动顺序；实质配置损坏仍由其他检查判 FAIL。
+$depCheck = if ($redisListen -and $zkListen) {"PASS"} else {"WARN"}
 $redisMark = if ($redisListen) {"OK"} else {"DOWN"}
 $zkMark = if ($zkListen) {"OK"} else {"DOWN"}
-Add-Check -Service "served" -CheckName "Dependencies (Redis+ZK)" -Status $depCheck -Detail "Redis:$redisMark ZK:$zkMark"
+$depDetail = "Redis:$redisMark ZK:$zkMark"
+if (-not ($redisListen -and $zkListen)) { $depDetail += "; start redis/zookeeper before served/adapter" }
+Add-Check -Service "served" -CheckName "Dependencies (Redis+ZK)" -Status $depCheck -Detail $depDetail
 $warFile = "$workspaceRoot\banks\$($envDefaults.BANK_PROJECT_DIR)\$($envDefaults.BANK_MODULE_PREFIX)served-deploy\target\bemp-served\webapps\bemp-served.war"
 Add-Check -Service "served" -CheckName "bemp-served.war exists" -Status $(if (Test-Path $warFile) {"PASS"} else {"WARN"}) -Detail $warFile
 Add-Check -Service "served" -CheckName "Port $servedPort" -Status $(if ($servedListen) {"WARN"} else {"PASS"}) -Detail $(if ($servedListen) {"Port $servedPort occupied"} else {"Port $servedPort free"})
@@ -86,7 +89,7 @@ $adapterPort = [int](Get-EffectiveValue "BEMP_ADAPTER_PORT")
 $adapterListen = Get-NetTCPConnection -LocalPort $adapterPort -State Listen -ErrorAction SilentlyContinue
 Add-Check -Service "adapter" -CheckName "JAVA_HOME\bin\java.exe" -Status $(if (Test-Path $javaBin) {"PASS"} else {"FAIL"}) -Detail $javaBin
 Add-Check -Service "adapter" -CheckName "MAVEN_PATH exists" -Status $(if (Test-Path $envDefaults.MAVEN_PATH) {"PASS"} else {"WARN"}) -Detail $envDefaults.MAVEN_PATH
-Add-Check -Service "adapter" -CheckName "Dependencies (Redis+ZK)" -Status $depCheck -Detail "Redis:$redisMark ZK:$zkMark"
+Add-Check -Service "adapter" -CheckName "Dependencies (Redis+ZK)" -Status $depCheck -Detail $depDetail
 $warFileA = "$workspaceRoot\banks\$($envDefaults.BANK_PROJECT_DIR)\$($envDefaults.BANK_MODULE_PREFIX)adapter-deploy\target\bemp-adapter\webapps\bemp-adapter.war"
 Add-Check -Service "adapter" -CheckName "bemp-adapter.war exists" -Status $(if (Test-Path $warFileA) {"PASS"} else {"WARN"}) -Detail $warFileA
 Add-Check -Service "adapter" -CheckName "Port $adapterPort" -Status $(if ($adapterListen) {"WARN"} else {"PASS"}) -Detail $(if ($adapterListen) {"Port $adapterPort occupied"} else {"Port $adapterPort free"})

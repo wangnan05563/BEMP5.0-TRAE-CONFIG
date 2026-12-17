@@ -32,7 +32,7 @@
         "modulePath": "${ENV:BANK_MODULE_PREFIX}served-deploy",
         "warFile": "bemp-served",
         "mainClass": "com.hundsun.bemp.BempServedAppStarter",
-        "jvmOptions": "-server -Xms1024m -Xmx2048m -XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=512m"
+        "jvmOptions": "-server -Xms1024m -Xmx2048m -XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=512m -Dhnnxbank.custMergeRecord.fileDir=D:/QJ/BEMP5.0DEV/aotutests-playwright/reports/hnnxbank/2026-12/custmerge-rerun2-20261216/scope-file-prep/file-runtime/incoming"
       },
       "adapter": {
         "modulePath": "${ENV:BANK_MODULE_PREFIX}adapter-deploy",

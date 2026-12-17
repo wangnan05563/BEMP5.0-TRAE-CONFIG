@@ -155,6 +155,38 @@
         "selector_rule": "组件类名断言前先 dump 实际 DOM 类名再写选择器（UI 库渲染后类名常与源码标签名不一致，如 msgbox 类组件渲染后无源码标签同名类，modal 系走 .ivu-modal* 系列前缀）；禁止凭源码标签名臆断运行时类名",
         "verify_rule": "复测结论记录三步证据（遮罩消失时刻/快照特征内容/几何矩形值）；console 错误仅框架级（阻断渲染）才支持白屏结论，业务性错误（接口超时/WebSocket拒绝）不构成白屏证据"
       }
+    },
+    {
+      "type": "runtime-state-mutation-restore-protocol",
+      "name": "运行态异常分支可恢复构造协议（P29）",
+      "params": ["snapshot_queries", "mutate_sqls", "verify_queries", "restore_sqls", "recheck_queries"],
+      "check_methods": {
+        "description": "需要构造'任务未执行/失败/缺失/异常'等运行态分支时，必须按五步协议执行：快照（记录原值/ID）→ 变更 → 验证（断言触发预期并留证）→ 恢复（原值写回）→ 回读确认（恢复后与快照一致）；临时变更仅限测试环境隔离数据，必须可逆且不得删除历史",
+        "coverage_rule": "正向路径可直接实测；负向/异常/缺失分支无法自然触发时用本协议构造，禁止只写单测结论代替运行态证据",
+        "restore_rule": "恢复必须放在 finally 等价路径；执行中断/失败也须恢复并复核；无法恢复的构造视为不可接受，改用其它可控方式或标 BLOCKED",
+        "evidence_fields": ["mutation_target", "before_snapshot", "mutation_sql", "observed_verdict", "restore_sql", "after_restore_snapshot", "restore_verified"]
+      }
+    },
+    {
+      "type": "lock-branch-probe",
+      "name": "并发锁等待/拒绝分支受控探针（P30）",
+      "params": ["lock_key_rule_source", "lock_ttl_seconds", "preset_lock_method", "release_rule"],
+      "check_methods": {
+        "description": "并发互斥/锁等待/锁获取失败分支在自然并发下未命中时，按应用实际锁 key 规则预置同 key 锁，再发起业务调用验证拒绝分支（提示文案/零写入/日志留痕），完成后删除锁或等待过期并确认无残留",
+        "key_rule_rule": "{lock_key_rule_source} 必须从应用代码/框架锁实现或运行时 Redis 观察取得（如 前缀+业务键、CacheKeyUtils 包装规则），禁止凭猜测硬编码 key",
+        "natural_concurrency_rule": "自然并发实测结果仍需记录（成功数/拒绝数/DB 最终状态）；预置锁探针作为锁等待分支的补充证据，不得替代自然并发无脏写验证",
+        "release_rule": "{release_rule} 验证后清理预置锁并回读 Redis EXISTS=0；业务成功路径同样确认锁已释放"
+      }
+    },
+    {
+      "type": "evidence-closeout-check",
+      "name": "证据与收口一致性检查（P28）",
+      "params": ["required_evidence_types", "result_files", "statistics_sources"],
+      "check_methods": {
+        "description": "每条判 PASS 的项必须附可复核证据（HTTP 原文/DB 前后快照/日志/截图/单测输出）；未测量写 null 禁止写 0；BLOCKED 必带回归条件；收口时 results.md/results.json/defects.md/交付报告/任务系统五处统计取同一实时快照并核对一致",
+        "evidence_rule": "仅静态源码推断或历史证据复用不得直接判本轮 PASS；复用历史结论须标注来源轮次与沿用原因",
+        "closeout_rule": "交付文件存在且非空、证据索引路径经实查存在；统计复核在最后一步执行，发现不一致先修正再交付"
+      }
     }
   ],
   "skip_reasons": {
@@ -170,7 +202,10 @@
     "runtime_code_stale": "运行进程启动时间早于部署产物/源码修改时间，服务加载的是旧代码（已下线接口仍可达/新文案不生效），需先走 bemp-automation-startserver 门禁通道重启服务后重检；锁版本专项回归需显式声明跳过",
     "env_config_data_missing": "环境配置数据未就绪（{precheck_sqls} 回读不满足{expected_metrics}），需先补齐增量 SQL 或标注 BLOCKED+回归条件",
     "menu_route_source_conflict": "菜单/路由三源不一致（实库{menu_table}回读 vs {dml_script_dirs}脚本 vs {route_registry_files}路由注册），禁止凭单一来源定性根因，需以实库为基准或向需求方确认预期形态后继续",
-    "blank_judgment_insufficient": "白屏/空白判定证据不足（缺三步判定：遮罩等待+a11y快照+几何检查），禁止仅凭截图下白屏结论，需补齐三步证据后重新定性"
+    "blank_judgment_insufficient": "白屏/空白判定证据不足（缺三步判定：遮罩等待+a11y快照+几何检查），禁止仅凭截图下白屏结论，需补齐三步证据后重新定性",
+    "runtime_state_unrestored": "运行态临时构造未恢复或恢复后回读不一致（构造={mutation_target}），需立即按快照还原并复核后继续；恢复前不得开始后续用例",
+    "lock_probe_residue": "预置锁/业务锁存在残留（key={lock_key}），需清理或等待过期并回读 EXISTS=0 后再重试",
+    "evidence_missing": "判定 {item_id} 为 PASS 缺少可复核证据（需 {missing_evidence_types}），未测量请写 null 并补充运行态证据，禁止以静态推断判 PASS"
   },
   "readiness_report": {
     "output_format": "markdown",

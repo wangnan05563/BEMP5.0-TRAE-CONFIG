@@ -1,0 +1,276 @@
+{
+  "version": "1.0.0",
+  "_description": {
+    "purpose": "通用多轮测试证据台账的校验、评审合并与 Markdown 渲染参数。所有需求、目录、版本和统计数量均由调用方台账或 CLI 传入。",
+    "decisions": {
+      "envelope": "merge --decisions 文件必须是对象，至少包含 reviewRef、section、reason 和 decisions 数组。",
+      "decisionItem": "decisions[] 每项至少含 id；可显式传入 status、reason、note、limitations、evidence、evidenceLevel、defects、requirementAcceptance、requirementAcceptanceReason、localImplementationResult、blockedReason。状态是否变化及目标状态完全由输入决定，脚本不根据证据推断。",
+      "statusChange": "status 发生变化时，该项 reason 必填；PASS 合并后必须已有证据。note 采用追加，evidence/defects 采用有序去重合并，未知 case 字段和顶层字段原样保留。",
+      "optionalUpdates": "acUpdates 为 {AC键: {status, conclusion}}；defectUpserts 为缺陷对象数组且必须含 id；externalBlockersAppend 追加阻塞，externalBlockersReplace 整体替换阻塞且二者互斥（允许显式空数组）；overallConclusion 为字符串。所有可选更新均来自显式输入。",
+      "externalBlockersReplace": "只有评审确认旧风险已被新证据推翻或表述失效时才使用 Replace；不得为美化报告删除未闭环阻塞。裁决前清单写入 reviewHistory.externalBlockersBefore，旧版本快照继续保留。",
+      "idempotency": "reviewRef 相同且完整 decisions 载荷规范化哈希相同则不变更；reviewRef 相同但载荷不同则拒绝执行。"
+    }
+  },
+  "schema": {
+    "casesPath": "cases",
+    "fields": {
+      "id": "id",
+      "name": "name",
+      "priority": "priority",
+      "status": "status",
+      "evidenceLevel": "evidenceLevel",
+      "evidence": "evidence",
+      "defects": "defects",
+      "note": "note"
+    },
+    "summaryPath": "summary",
+    "summaryTotalField": "total",
+    "summaryStatusCountsField": "statusCounts",
+    "priorityTotalField": "total",
+    "requirePriorityTotal": false,
+    "priorityStats": [
+      {"priority": "P0", "path": "P0", "required": false},
+      {"priority": "P1", "path": "P1", "required": false},
+      {"priority": "P2", "path": "P2", "required": false},
+      {"priority": "P3", "path": "P3", "required": false}
+    ],
+    "allowedStatuses": ["PASS", "PARTIAL", "FAIL", "BLOCKED", "NOT_RUN"],
+    "allowedPriorities": ["P0", "P1", "P2", "P3"],
+    "idPatterns": [
+      "^TC-[A-Z0-9]+(?:-[A-Z0-9]+)*-[0-9]{3,}$",
+      "^TC-[0-9]{3,}$"
+    ],
+    "requiredFields": ["id", "name", "priority", "status", "evidenceLevel", "evidence", "defects", "note"]
+  },
+  "validation": {
+    "passStatus": "PASS",
+    "uniqueIds": true,
+    "recalculateSummary": true,
+    "passRequiresEvidence": true,
+    "nonPassRequiresNote": true,
+    "blockedStatus": "BLOCKED",
+    "blockedReasonFields": ["blockedReason", "blockReason", "note"],
+    "unmappedPrioritySeverity": "WARN",
+    "evidence": {
+      "checkExistence": true,
+      "missingSeverity": "WARN",
+      "strictMissingSeverity": "FAIL",
+      "urlSchemes": ["http://", "https://"],
+      "resolveRelativeTo": "ledgerDirectory",
+      "evidenceRoot": null,
+      "_resolveRelativeToValues": ["ledgerDirectory", "cwd", "evidenceRoot"],
+      "missingEvidenceRootSeverity": "WARN"
+    },
+    "expectedIds": {
+      "_compareValues": {
+        "exactSet": "期望ID集合与台账ID集合完全一致，适用于全量套件。",
+        "expectedSubsetOfLedger": "期望文件ID必须全部存在于台账；台账可额外包含其他用例，适用于定向回归或增量用例文件。",
+        "ledgerSubsetOfExpected": "台账ID必须全部包含于期望集合；期望有而台账缺失记missing，台账额外ID失败。"
+      },
+      "minCount": 1,
+      "compare": "exactSet",
+      "headingPatterns": [
+        "^#{1,6}\\s+(?P<id>TC-[A-Z0-9]+(?:-[A-Z0-9]+)*-[0-9]{3,}|TC-[0-9]{3,})(?=\\s|$|[：:])",
+        "^#{1,6}\\s+[0-9]+(?:\\.[0-9]+)*[.、]?\\s+(?P<id>TC-[A-Z0-9]+(?:-[A-Z0-9]+)*-[0-9]{3,}|TC-[0-9]{3,})(?=\\s|$|[：:])"
+      ]
+    }
+  },
+  "markdown": {
+    "statusBold": true,
+    "escapePipe": true,
+    "noteNewline": "<br>",
+    "normalizeLineEndings": true,
+    "statistics": {
+      "scopeAliases": ["范围", "优先级", "统计范围"],
+      "totalAliases": ["总数", "合计", "用例总数"],
+      "statusAliases": {
+        "PASS": ["PASS", "通过"],
+        "PARTIAL": ["PARTIAL", "部分通过"],
+        "FAIL": ["FAIL", "失败"],
+        "BLOCKED": ["BLOCKED", "阻塞"],
+        "NOT_RUN": ["NOT_RUN", "未执行"]
+      },
+      "allScopeAliases": ["全部", "合计", "总计", "ALL", "Total"],
+      "requiredScopes": ["ALL"]
+    },
+    "caseTable": {
+      "requiredColumns": ["id", "name", "priority", "status", "evidenceLevel"],
+      "compareFields": ["name", "priority", "status", "evidenceLevel"],
+      "compareNote": false,
+      "headerAliases": {
+        "id": ["用例编号", "用例ID", "案例编号", "案例ID"],
+        "name": ["名称", "用例名称", "标题"],
+        "priority": ["优先级", "级别"],
+        "status": ["状态", "执行状态", "结果"],
+        "evidenceLevel": ["证据级别", "证据层级", "证据等级"],
+        "note": ["说明", "备注", "结论说明", "执行说明"]
+      }
+    }
+  },
+  "render": {
+    "defaultTitle": "测试结果台账",
+    "titleField": "title",
+    "metadata": [
+      {"label": "生成时间", "path": "generatedAt"},
+      {"label": "台账版本", "path": "ledgerVersion"},
+      {"label": "前一版本", "path": "previousVersion"},
+      {"label": "复核依据", "path": "reviewRef"},
+      {"label": "运行目录", "path": "run"},
+      {"label": "用例文件", "path": "caseFile"},
+      {"label": "总体结论", "path": "overallConclusion", "bold": true}
+    ],
+    "headings": {
+      "statistics": "## 1 统计",
+      "acMatrix": "## 2 AC矩阵",
+      "defects": "## 3 缺陷与观察项",
+      "externalBlockers": "## 4 外部阻塞与未闭环事项",
+      "cases": "## 5 逐TC结果（{total}条）",
+      "artifacts": "## 6 制品与附加信息"
+    },
+    "labels": {
+      "scope": "范围",
+      "total": "总数",
+      "allScope": "全部",
+      "ac": "AC",
+      "status": "状态",
+      "conclusion": "结论",
+      "defectId": "编号",
+      "defectSeverity": "级别",
+      "defectStatus": "状态",
+      "defectDetail": "说明",
+      "artifact": "项目",
+      "artifactValue": "值",
+      "empty": "无"
+    },
+    "columns": {
+      "acMatrix": ["ac", "status", "conclusion"],
+      "defects": ["id", "severity", "status", "detail"],
+      "cases": ["id", "name", "priority", "status", "evidenceLevel", "note"],
+      "artifacts": ["key", "value"]
+    },
+    "defectTitleField": "title",
+    "defectDetailField": "detail",
+    "blockerOrderedList": true
+  },
+  "merge": {
+    "reviewRefRequired": true,
+    "sectionRequired": true,
+    "reasonRequired": true,
+    "decisionReasonRequiredForStatusChange": true,
+    "allowedCaseFields": [
+      "status",
+      "evidenceLevel",
+      "evidence",
+      "defects",
+      "note",
+      "blockedReason",
+      "requirementAcceptance",
+      "requirementAcceptanceReason",
+      "requirementAcceptanceScope",
+      "requirementAcceptanceBlocksCase",
+      "localImplementationResult"
+    ],
+    "decisionControlFields": ["id", "reason", "limitations"],
+    "appendArrays": ["evidence", "defects"],
+    "noteAppend": {
+      "separator": "\n",
+      "entryTemplate": "【{section}】{note}",
+      "limitationsPrefix": "限制：",
+      "limitationsJoin": "；",
+      "useReasonWhenNoteEmpty": true,
+      "appendDecisionReason": true
+    },
+    "passBoundary": {
+      "enabled": true,
+      "passStatus": "PASS",
+      "appendOnNewPassOnly": true,
+      "marker": "【PASS边界】",
+      "text": "本条结论仅覆盖已执行并明确列出的场景与断言；未列明的外部系统、生产环境、全量数据和未执行分支不在通过范围内。"
+    },
+    "acUpdates": {
+      "targetPath": "acMatrix",
+      "allowedFields": ["status", "conclusion"]
+    },
+    "defectUpserts": {
+      "targetPath": "defects",
+      "idField": "id",
+      "previousStatusField": "previousStatus",
+      "previousDetailField": "previousDetail",
+      "preservePreviousOnStatusChange": true
+    },
+    "externalBlockers": {
+      "targetPath": "externalBlockers",
+      "beforeHistoryField": "externalBlockersBefore"
+    },
+    "overallConclusionField": "overallConclusion",
+    "reviewHistoryField": "reviewHistory",
+    "reviewRefField": "reviewRef",
+    "inputHashField": "inputHash",
+    "changesField": "changes"
+  },
+  "versioning": {
+    "outputMode": "auto",
+    "_outputModeValues": "auto=当前JSON/MD已与旧版本快照同名时生成新版本文件，否则原地更新；versioned=始终生成新版本文件；inPlace=始终原地更新且禁止覆盖同名历史快照",
+    "generatedAtField": "generatedAt",
+    "ledgerVersionField": "ledgerVersion",
+    "previousVersionField": "previousVersion",
+    "defaultOldVersion": "0.0",
+    "snapshotJsonTemplate": "results-final-v{oldVersion}.json",
+    "snapshotMarkdownTemplate": "results-final-v{oldVersion}.md",
+    "outputJsonTemplate": "results-final-v{newVersion}.json",
+    "outputMarkdownTemplate": "results-final-v{newVersion}.md",
+    "ifSnapshotEqualsSource": "writeNewVersionFiles",
+    "atomicallyReplace": true
+  },
+  "uncertaintyAttribution": {
+    "endpointNotFoundCodes": ["000009"],
+    "httpStatuses": [404],
+    "endpointNotFoundLabel": "ENDPOINT_NOT_FOUND",
+    "configReference": "Agent做异常归因时读取本节；test_ledger.py不消费这些运行时语义值。"
+  },
+  "requirementAcceptance": {
+    "valueField": "requirementAcceptance",
+    "blockedValue": "BLOCKED_SIGNOFF",
+    "defaultBlocksCase": true,
+    "unmarkedMissingBlocksCaseSeverity": "FAIL",
+    "allowedUnmarkedSeverities": ["FAIL", "WARN"],
+    "blocksCaseField": "requirementAcceptanceBlocksCase",
+    "scopeFields": ["requirementAcceptanceScope", "requirementAcceptanceReason"],
+    "checkImplicitFalse": false,
+    "explicitFalseMissingScopeSeverity": "FAIL",
+    "implicitFalseMissingScopeSeverity": "WARN",
+    "_semantics": "缺少 blocksCase 的历史记录默认按整例必要签认阻断；validate 仅在调用方显式传 --unmarked-signoff-severity WARN 时将该不确定性降为WARN。显式 blocksCase=true 的PASS始终FAIL；附加/独立子项可显式 false，但必须写清 scope 或原因。merge 固定严格FAIL，不提供WARN降级。"
+  },
+  "reportChecks": {
+    "checkEveryCaseId": true,
+    "checkCaseTableRows": true,
+    "checkCurrentStatisticsTable": true,
+    "statisticsTableStrategy": "currentOnly",
+    "currentTableMarkers": ["当前", "最终", "本轮", "最新", "本次"],
+    "currentVersionInHeading": true,
+    "compareAllCurrentMarkedTables": true,
+    "requireAllEnabledPriorityRows": false,
+    "checkStatisticsTokens": true,
+    "checkLedgerVersionToken": true,
+    "ledgerVersionTokenBoundary": true,
+    "ledgerVersionTokenTemplates": ["v{ledgerVersion}", "{ledgerVersion}"],
+    "caseTable": {
+      "requiredColumns": ["id", "name", "priority", "status"],
+      "compareFields": ["name", "priority", "status", "evidenceLevel"],
+      "inheritHeaderAliases": "markdown.caseTable.headerAliases",
+      "headerAliases": {
+        "status": ["最终状态", "状态", "执行状态", "结果"]
+      }
+    },
+    "statisticsTokens": [
+      "全部 | {ALL.total} | {ALL.PASS} | {ALL.PARTIAL} | {ALL.FAIL} | {ALL.BLOCKED} | {ALL.NOT_RUN}",
+      "P0 | {P0.total} | {P0.PASS} | {P0.PARTIAL} | {P0.FAIL} | {P0.BLOCKED} | {P0.NOT_RUN}",
+      "P1 | {P1.total} | {P1.PASS} | {P1.PARTIAL} | {P1.FAIL} | {P1.BLOCKED} | {P1.NOT_RUN}",
+      "P2 | {P2.total} | {P2.PASS} | {P2.PARTIAL} | {P2.FAIL} | {P2.BLOCKED} | {P2.NOT_RUN}"
+    ],
+    "docx": {
+      "documentXmlPath": "word/document.xml",
+      "includeBasicInfo": true
+    }
+  }
+}

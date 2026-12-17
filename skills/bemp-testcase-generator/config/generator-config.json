@@ -69,6 +69,25 @@
     "forbid_or_expectation": true,
     "_comment_or": "预期结果不得用'或'连接互斥行为，互斥分支拆为独立用例"
   },
+  "baseline_alignment": {
+    "_comment": "复盘沉淀：用例预期以基准文档为准（权威优先级来源=bemp-test-common/config/requirement-baseline-flow.json 的 baselineDocuments.roles），实现/旧用例与基准冲突时修订用例预期并登记修订记录，不得迁就实现",
+    "precedence_source": "bemp-test-common/config/requirement-baseline-flow.json#baselineDocuments.roles",
+    "expectation_revision": {
+      "required": true,
+      "record_fields": ["case_id", "old_expectation", "new_expectation", "baseline_ref", "decision_ref"],
+      "trigger": "基准文档修订或需求裁量确认（如缺参拒收契约、口径排除规则）导致既有断言不符"
+    },
+    "defect_regression_cases": {
+      "required": true,
+      "must_cover": ["原缺陷触发场景", "修复后正常场景", "相邻边界场景"],
+      "id_rule": "沿用原 series 并按 testcase-prefix-coordination.json max+1 追加序号，绑定缺陷编号/验证轮次"
+    },
+    "open_item_annotation": {
+      "required": true,
+      "fields": ["decision_code", "status", "req_acceptance"],
+      "rule": "用例存在待签认裁量项时在用例头标注 code/status；本地实现通过仅记 local PASS，requirement_acceptance 不得写 PASS"
+    }
+  },
   "case_id_prefixes": {
     "COMMON": "通用/登录",
     "BRANCH": "机构管理",

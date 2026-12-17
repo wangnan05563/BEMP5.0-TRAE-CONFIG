@@ -81,14 +81,14 @@ node    "..\_shared\load-config.js"  --file "<本技能配置路径>"  --get <a.
 ## 命令模板
 
 ```powershell
-# ── 通道一：start-bemp-env.ps1（门禁指定，外部终端实时日志） ──
+# ── 通道一：start-bemp-env.ps1（默认外部 PowerShell 窗口，实时日志） ──
 .\start-bemp-env.ps1 -Status                          # 只查状态
-.\start-bemp-env.ps1 -Service redis -ExternalTerminal # 外部终端启动单服务
-.\start-bemp-env.ps1 -Service served -ExternalTerminal -WaitForDeps
-.\start-bemp-env.ps1 -Service served -ForceRestart    # IDE 终端前台重启
+.\start-bemp-env.ps1 -Service redis                       # 默认外部 PowerShell 窗口启动单服务
+.\start-bemp-env.ps1 -Service served -WaitForDeps
+.\start-bemp-env.ps1 -Service served -ForceRestart -InCurrentTerminal  # 当前终端前台重启（仅临时诊断）
 .\start-bemp-env.ps1 -Service served -Follow -Tail 100  # 跟随已运行服务日志
-.\start-bemp-env.ps1 -Service redis -ExternalTerminal   # profile 缺省取 defaultProfile=${ENV:BANK_CODE}（_shared/env-config.json environmentDefaults），单点切换
-.\start-bemp-env.ps1 -ProfileName ${BANK_CODE} -Service redis -ExternalTerminal   # 显式指定银行（值为 BANK_CODE，如 hnnxbank）
+.\start-bemp-env.ps1 -Service redis                       # profile 缺省取 defaultProfile=${ENV:BANK_CODE}（_shared/env-config.json environmentDefaults），单点切换
+.\start-bemp-env.ps1 -ProfileName ${BANK_CODE} -Service redis   # 显式指定银行（值为 BANK_CODE，如 hnnxbank）
 
 # ── 通道二：start-bemp.ps1（WMI 批量，一条命令拉全套） ──
 # 启动全部（默认 profile = config.json 的 defaultProfile）
@@ -149,6 +149,7 @@ node    "..\_shared\load-config.js"  --file "<本技能配置路径>"  --get <a.
 - 配置结构：key=服务名，值=`${ENV:VAR}` 占位符（真值在 `_shared/env-config.json`）；未列出的组件沿用 `global.javaHome`。
 - **PreCheck 新增校验项**：组件级 JAVA_HOME 与配置一致——实际解析出的 JAVA_HOME 与 `global.java_home_override.<服务名>`（未配置时为 `global.javaHome`）比对，不一致即 PreCheck FAIL，列失败项 + 修复建议，不跳过启动。
 - 换机器/升级系统 JDK 后必须重跑 PreCheck，不得直接启动。
+- **系统环境变量优先覆盖提醒（复盘沉淀）**：占位解析第一层是系统环境变量，操作系统 `JAVA_HOME` 可能覆盖 `_shared/env-config.json` 默认值；构建/启动前应读取目标进程完整命令行核对实际 `java.exe` 路径与版本，不能只改配置就认为生效（本轮实证：系统 `JAVA_HOME` 指向高版本 JDK，需进程级显式设置；核验字段见 `bemp-test-common/config/requirement-baseline-flow.json → deploymentFreshness.checks`）。
 
 ## 代码新鲜度三点核验（freshness_check）
 

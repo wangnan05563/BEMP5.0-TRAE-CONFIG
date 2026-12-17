@@ -1,0 +1,511 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "基准文档驱动的全面测试 / 回归 / 缺陷修复验证流程配置（复盘沉淀，通用模板）",
+  "version": "1.1.0",
+  "usage": "测试、开发、交付技能通过 _shared/load_config.py --file <本文件> --get <key> 读取流程与判断参数；需求名、轮次、号段、目录、环境值由调用方传入或从 _shared/env-config.json 解析，禁止在技能正文硬编码",
+  "configLoading": {
+    "loader": "_shared/load_config.py",
+    "command": "python \"..\\_shared\\load_config.py\" --file \"<this_file>\" --get <key>",
+    "envConfig": "_shared/env-config.json",
+    "noHardcodeRule": "本文件是流程逻辑与判断规则的唯一参数源；SKILL.md 只引用键路径，不重复写具体需求名、业务表名、号段、端口、日期"
+  },
+
+  "baselineDocuments": {
+    "searchRoot": "${ENV:BEMP_DOCS_ROOT:docs}",
+    "recursive": true,
+    "roles": [
+      {
+        "role": "prd",
+        "label": "PRD / 需求规格",
+        "patterns": ["*PRD*.md", "*PRD*.docx", "*需求规格*.md"],
+        "required": true,
+        "priority": 1,
+        "note": "需求验收口径最高权威；与业务需求说明冲突时以 PRD 为准并登记差异"
+      },
+      {
+        "role": "business_requirement",
+        "label": "业务需求说明",
+        "patterns": ["*业务需求*.docx", "*业务需求*.md"],
+        "required": false,
+        "priority": 2
+      },
+      {
+        "role": "detailed_design",
+        "label": "详细设计",
+        "patterns": ["*详细设计*.md", "*详细设计*.docx"],
+        "required": true,
+        "priority": 3
+      },
+      {
+        "role": "schema",
+        "label": "表结构 / DDL",
+        "patterns": ["*表结构*.txt", "*表结构*.md", "*schema*.sql"],
+        "required": false,
+        "priority": 4
+      },
+      {
+        "role": "sample_data",
+        "label": "数据样例",
+        "patterns": ["*RECORD*.txt", "*样例*.txt", "*sample*.txt"],
+        "required": false,
+        "priority": 5
+      }
+    ],
+    "conflictResolution": "priority 数字越小越权威；高优先级与低优先级文档冲突时以高优先级为准，并在结果偏差章节登记（文档路径 + 差异摘要）",
+    "integrityChecks": [
+      {
+        "check": "exists",
+        "missingAction": "record_and_continue",
+        "note": "非 required 缺失时记录；required 缺失时需向用户确认或标注 BLOCKED 原因"
+      },
+      {
+        "check": "non_empty",
+        "emptyAction": "block_and_report",
+        "emptyThresholdBytes": 1,
+        "note": "0 字节/仅空白视同缺失，不得静默继续（复盘教训：曾出现 PRD 空文件）"
+      },
+      {
+        "check": "version_mtime",
+        "recordFields": ["path", "bytes", "mtime"],
+        "note": "同一角色多文件时记录最新 mtime，并在报告登记所用基准文件清单"
+      }
+    ],
+    "docxConversion": {
+      "toolSkill": "bemp-markdown-converter",
+      "outputLocation": "same_dir_as_source",
+      "suffix": ".md",
+      "note": "业务需求/设计为 docx 时先转 md 再阅读；转换结果已存在且更新时以源 docx mtime 为准复核"
+    },
+    "openItemsExtraction": {
+      "keywordsRegex": ["TBD", "待确认", "待签认", "待关闭", "未闭环", "R\\d+", "Q\\d+"],
+      "outputSection": "decision-register",
+      "requiredFields": ["code", "topic", "status", "owner", "impact"],
+      "blockingRule": "未签认的裁量项不得静默按假设判 PASS；本地实现通过只写 local_implementation_result，requirement_acceptance 保持 BLOCKED/PENDING",
+      "note": "同时读取已有报告中的未闭环清单，避免重复或遗漏"
+    }
+  },
+
+  "testFlow": {
+    "order": [
+      "baseline_audit",
+      "asset_inventory",
+      "delta_plan",
+      "deploy_fingerprint",
+      "incremental_verify",
+      "core_regression",
+      "open_item_retest",
+      "defect_register",
+      "fix_verify",
+      "closeout_report"
+    ],
+    "parallelizable": ["asset_inventory", "deploy_fingerprint"],
+    "reEntry": "出现新缺陷或用户反馈时从 defect_register / fix_verify 重入，不重做已完成阶段；门禁失败按 phase.onFail 回退",
+    "phases": [
+      {
+        "id": "baseline_audit",
+        "name": "基准文档核验与口径提取",
+        "ownerSkills": ["bemp-test-common", "bemp-testcase-generator"],
+        "steps": [
+          "按 baselineDocuments.roles 解析基准文档清单（路径/大小/mtime），docx 先转 md",
+          "执行 integrityChecks：空文件/缺失按动作阻断或登记",
+          "提取验收条目与异常分支（正常/失败/转人工/降级），按 openItemsExtraction 生成 decision-register",
+          "记录基准快照（文档路径+mtime+版本）到证据目录"
+        ],
+        "gates": "required 文档空/缺失且无法从其它基准补齐 → 阻断并报告；未决裁量项进入 decision-register",
+        "outputs": ["baseline-snapshot.json", "decision-register.md"]
+      },
+      {
+        "id": "asset_inventory",
+        "name": "既有测试资产盘点（复用优先）",
+        "ownerSkills": ["bemp-test-common", "bemp-testcase-generator"],
+        "steps": [
+          "实盘扫描用例文件、test-index.json、历史报告与证据目录，核实基数（禁止采信口述统计）",
+          "建立 需求条目 ↔ 现有用例 ↔ 历史证据 三方映射",
+          "标注复用/需修订/新增/历史阻塞项"
+        ],
+        "gates": "实盘基数与报告数字不一致时以实盘为准并登记差异",
+        "outputs": ["asset-inventory.md"]
+      },
+      {
+        "id": "delta_plan",
+        "name": "增量测试计划（差异矩阵）",
+        "ownerSkills": ["bemp-test-common"],
+        "steps": [
+          "对比最新需求/设计/代码变更与前一轮报告覆盖范围，输出缺口清单（增量专项/核心回归/未闭环复测）",
+          "为每个待测项指定证据类型（http_raw/db_diff/log/screenshot/unit_test）与独立隔离数据号段",
+          "定义本轮轮次标识（round）与证据根目录"
+        ],
+        "gates": "无证据类型的待测项不得进入执行；号段与历史未清理数据冲突时重选号段",
+        "outputs": ["test-plan.md"]
+      },
+      {
+        "id": "deploy_fingerprint",
+        "name": "部署与运行态指纹核验",
+        "ownerSkills": ["bemp-webapp-testing", "bemp-automation-startserver"],
+        "steps": [
+          "核验 source_mtime < artifact_mtime < process_start_time（deploymentFreshness）",
+          "记录制品 SHA-256、大小、进程 PID/启动时间/实际 JDK 路径、端口监听与健康检查",
+          "有前端改动时确认 dev server 热编译或构建产物生效（源码 mtime 对比 + 真实页面验证）",
+          "扫描启动日志致命标记（FATAL/OOM/ClassNotFound/NoClassDefFound）"
+        ],
+        "gates": "新鲜度任一倒挂或加载旧包 → 先走启动门禁通道重启/重新部署后复检；不得带病测试",
+        "outputs": ["environment.json", "fingerprint-evidence"]
+      },
+      {
+        "id": "incremental_verify",
+        "name": "增量专项验证",
+        "ownerSkills": ["bemp-webapp-testing", "bemp-auto-tester"],
+        "steps": [
+          "对 delta_plan 的增量项逐项执行，HTTP 请求原文 + DB 前后快照 + 日志证据三件套",
+          "异常/缺失分支按 runtime-state-mutation-restore-protocol 构造并恢复（快照→变更→验证→恢复→回读）",
+          "锁竞争/等待分支自然并发未命中时按 lock-branch-probe 做受控预置锁验证"
+        ],
+        "gates": "每项必须有可复核证据；未测量写 null 不得写 0；无证据不得判 PASS",
+        "outputs": ["evidence/<phase>/", "results-items"]
+      },
+      {
+        "id": "core_regression",
+        "name": "核心 AC 回归抽检",
+        "ownerSkills": ["bemp-webapp-testing"],
+        "steps": [
+          "按需求核心主流程抽检（成功主链路、幂等、检查失败、拦截、查询、回滚重试、文件通道等）",
+          "尽量复用历史隔离夹具与已验脚本，新增数据使用独立号段",
+          "核对既有缺陷回归项（原触发场景 + 正常场景 + 相邻边界）"
+        ],
+        "gates": "核心主链路任一失败即登记缺陷并回退到 fix_verify；不得用历史 PASS 覆盖本轮结论",
+        "outputs": ["evidence/regression/", "regression-summary.json"]
+      },
+      {
+        "id": "open_item_retest",
+        "name": "未闭环项复测",
+        "ownerSkills": ["bemp-webapp-testing"],
+        "steps": [
+          "逐项尝试历史 BLOCKED/PARTIAL 项（数据可由隔离构造的先补齐）",
+          "外部依赖先做 TCP/健康探测，不可达则保持 BLOCKED 并写明回归条件",
+          "无法安全触发（如需要外部系统/生产签认）的项保持 BLOCKED，禁止伪造 PASS"
+        ],
+        "gates": "BLOCKED 必须带回归条件（P6）；不得把未执行项统计进 PASS",
+        "outputs": ["open-items.md", "blocked-evidence"]
+      },
+      {
+        "id": "defect_register",
+        "name": "缺陷与偏差登记",
+        "ownerSkills": ["bemp-test-common"],
+        "steps": [
+          "统一缺陷编号（{prefix}-{round}-{seq}）与严重度（P0-P3）",
+          "登记现象、复现证据、PRD/设计依据、疑似位置、影响范围、是否需求裁量项",
+          "区分产品缺陷、需求偏差、口径待签认、覆盖限制四类"
+        ],
+        "gates": "P0/P1 必须闭环（修复+独立角色验证）；P2/P3 未修需在报告已知问题列示",
+        "outputs": ["defects.md"]
+      },
+      {
+        "id": "fix_verify",
+        "name": "缺陷修复与验证",
+        "ownerSkills": ["bemp-personalized-dev", "bemp-automation-startserver", "bemp-webapp-testing"],
+        "steps": [
+          "修复前澄清：需求不明确/有多个实现口径时先向用户确认并记录决策（AskUserQuestion 或书面回复）",
+          "最小改动修复 + 补充可运行单测（既有无关测试失败需隔离说明）",
+          "部署走启动门禁通道（JDK 版本按部署指纹核验），记录新 jar SHA/PID/备份",
+          "独立角色按 fixVerification 执行 V 系列验证并回写缺陷状态与任务系统"
+        ],
+        "gates": "修复与验证不能同角色；修复后必须验证原触发场景 + 正常场景 + 回归抽样；未通过不得关闭缺陷",
+        "outputs": ["fix-evidence/", "verification-report"]
+      },
+      {
+        "id": "closeout_report",
+        "name": "收口与交付",
+        "ownerSkills": ["bemp-advanced-doc-generator", "bemp-test-common"],
+        "steps": [
+          "按 closeout.files 生成 results.md/results.json/defects.md 与报告 md/docx",
+          "统计以实时查询为准（任务系统/DB），禁止沿用旧报告数字",
+          "核对交付物完整性清单（存在、非空、含环境指纹与证据索引）",
+          "回写任务系统状态前复核（verified 仅在有真实证据时置 true）"
+        ],
+        "gates": "交付物缺失/统计不一致/证据索引失效 → 阻断交付并补齐",
+        "outputs": ["results.md", "results.json", "defects.md", "report.md", "report.docx", "writeback-log"]
+      }
+    ]
+  },
+
+  "multiRoundLedger": {
+    "enabled": true,
+    "configRef": "bemp-test-common/config/test-ledger.json",
+    "referenceDoc": "bemp-test-common/references/multi-round-evidence-ledger.md",
+    "factSources": [
+      "current case file",
+      "current ledger JSON and Markdown",
+      "new raw evidence",
+      "explicit review decisions",
+      "baseline and approved change documents",
+      "runtime environment fingerprint",
+      "defect and task-system live records"
+    ],
+    "factSourceRule": "实盘读取并核验；口述统计、旧报告和并行执行方自述仅作线索，不得替代用例集合、台账重算、实时查询与文件存在性证据",
+    "substeps": [
+      {
+        "id": "resume_inventory",
+        "name": "续跑盘点",
+        "input": ["case file", "current ledger", "history snapshots", "reports", "defects", "tasks"],
+        "action": "核对ID集合、状态、统计、证据路径、报告版本和未闭环项，列出实盘差异",
+        "output": "resume-inventory",
+        "gate": "ID无遗漏且无未解释新增；冲突以实盘和当前有效基准为准并登记"
+      },
+      {
+        "id": "gap_triage",
+        "name": "缺口分诊",
+        "input": ["inventory differences", "non-pass cases", "evidence gaps", "external blockers"],
+        "action": "区分未执行、证据不足、实测失败、外部阻塞、修复复验、口径冲突和归因待查，指定重入动作及证据层级",
+        "output": "supplement-and-reverify-plan",
+        "gate": "每个缺口都有完成判据、隔离范围和所需证据；禁止无差别全量重做"
+      },
+      {
+        "id": "isolated_retest",
+        "name": "隔离补测",
+        "input": ["retest plan", "isolated data segment", "runtime environment"],
+        "action": "按基准用例全部必需断言补测并采集对应层级证据；临时状态按finally恢复并回读",
+        "output": "new evidence and suggested case verdicts",
+        "gate": "证据真实存在、与目标用例和本轮环境相关；执行方只提交建议，不直接覆盖最终台账"
+      },
+      {
+        "id": "independent_review",
+        "name": "独立评审",
+        "input": ["current ledger", "new evidence", "baseline assertions", "defect and attribution records"],
+        "action": "独立结果评审逐项核对整例断言、证据层级、缺陷归属和签认条件，显式作出升/维持/降裁决",
+        "output": "review decisions envelope",
+        "gate": "状态变化必须有理由；reviewRef唯一对应同一裁决载荷；执行与最终裁决分离"
+      },
+      {
+        "id": "fix_reverify",
+        "name": "修复复验（如需）",
+        "input": ["confirmed defects", "fixed artifact and process fingerprint", "original failure evidence"],
+        "action": "最小修复后由独立验证者复验原触发场景、正常场景和要求的回归范围",
+        "output": "fix and reverify evidence",
+        "gate": "修复与验证不同角色；未通过不得关闭缺陷；必要时返回缺口补测"
+      },
+      {
+        "id": "explicit_merge",
+        "name": "显式裁决merge",
+        "input": ["current ledger", "approved decisions", "new ledger version"],
+        "action": "调用test_ledger.py merge应用显式字段更新、追加note和证据、保留评审历史与旧版本快照",
+        "output": ["new ledger JSON", "new ledger Markdown", "review history", "previous snapshots"],
+        "gate": "脚本不推断状态；同reviewRef同载荷幂等、异载荷拒绝；合并后validate无FAIL"
+      },
+      {
+        "id": "consistency_sweep",
+        "name": "全局一致性清扫",
+        "input": ["new ledger", "AC matrix", "defects", "observations", "external blockers", "current report wording", "tasks"],
+        "action": "核对统计与全部关联区块，检索被新证据推翻的旧风险、旧状态和旧结论",
+        "output": "consistency-sweep-record",
+        "gate": "summary/优先级/AC/缺陷/观察/阻塞/总体结论/报告/任务一致；当前表述不得残留已推翻风险"
+      },
+      {
+        "id": "same_version_report",
+        "name": "同版本报告",
+        "input": ["swept ledger version", "report template"],
+        "action": "由同一版本台账生成并校验报告Markdown和DOCX",
+        "output": ["report Markdown", "report DOCX"],
+        "gate": "全部应含ID和统计token通过report checks；报告版本与当前台账一致"
+      },
+      {
+        "id": "task_writeback",
+        "name": "任务回写",
+        "input": ["task id", "original MTask content", "existing validated artifacts", "verified status"],
+        "action": "先get并保留原文，再更新任务；写后回读status和verified",
+        "output": ["writeback record", "readback record"],
+        "gate": "文件实际存在且校验通过后才可写已生成；verified必须与真实证据一致"
+      },
+      {
+        "id": "delivery_validation",
+        "name": "交付校验",
+        "input": ["final ledger", "reports", "evidence index", "task readback", "open blockers"],
+        "action": "复跑台账与报告校验，核对非空文件、证据路径、版本、统计、任务和已知问题",
+        "output": "delivery-validation-summary",
+        "gate": "FAIL=0；WARN逐条复核登记；未闭环事项与回归条件显式保留"
+      }
+    ],
+    "reviewRoles": {
+      "executor": ["bemp-auto-tester", "chrome-devtools-debugger"],
+      "finalAuthority": "test-lead-reviewer",
+      "fixVerifier": ["bemp-auto-tester", "chrome-devtools-debugger"],
+      "rule": "执行方提交证据和建议状态；最终结果评审独立裁决；修复者不得自验关闭；并行子智能体自述不是验收证据"
+    },
+    "statusPolicyRef": "bemp-test-common/config/test-ledger.json",
+    "statusPolicyKeys": {
+      "allowedStatuses": "schema.allowedStatuses",
+      "requiredFields": "schema.requiredFields",
+      "merge": "merge",
+      "versioning": "versioning",
+      "validation": "validation",
+      "reportChecks": "reportChecks"
+    },
+    "statusSemantics": {
+      "PASS": "整例全部必需断言和所需证据层级均满足，必要外部签认完成",
+      "PARTIAL": "已有部分执行结果，但必需断言或证据未采全，且无已确认硬性预期违背",
+      "FAIL": "真实证据证明任一硬性预期违背，或目标页/本次操作相关缺陷导致必需断言失败",
+      "BLOCKED": "外部依赖、环境、权限、数据或必要签认导致剩余必需断言无法执行，必须记录回归条件",
+      "NOT_RUN": "本轮范围内尚未选择执行，不得等同于0、PASS或BLOCKED"
+    },
+    "evidenceRules": {
+      "caseLevelVerdict": "按基准用例全部必需断言和所需证据层级判定，不只按本次操作步骤或局部子项",
+      "methodHttpUiNotInterchangeable": true,
+      "partialNotWholePass": true,
+      "httpSuccessDoesNotProveUi": true,
+      "uiRequiresLoadedTargetModuleEvidence": true,
+      "externalSignoff": "整例必要签认的字段、作用域和校验规则以 test-ledger.json#requirementAcceptance 为准；blocksCase=true且仍为BLOCKED_SIGNOFF时整例不得PASS，独立附加子项可保留局部阻塞但必须写明scope，不得表述为整例验收通过",
+      "hardExpectationViolation": "实测确认硬性预期违背优先记FAIL，并保留其他限制",
+      "missingEvidence": "证据未采全记PARTIAL并补采；不得无证据PASS",
+      "externalDependencyUnavailable": "记BLOCKED并写回归条件；已执行局部结果单独保留",
+      "notSelected": "记NOT_RUN，禁止计入PASS或写0",
+      "safeWriteProbe": "证明到达预期控制点并核对响应、DB前后状态和副作用；ENDPOINT_NOT_FOUND、鉴权拒绝和业务拒绝分开",
+      "parallelSelfReport": "只作线索，验收以落盘产物、实际查询和独立复核为准"
+    },
+    "uncertaintyRouting": {
+      "attribution": "先收集完整堆栈、请求/响应、路由组件、发生阶段和时序；只有与目标页或本次操作有因果关系的异常才计入本用例",
+      "otherPageOrSharedComponent": "凭堆栈、网络、路由和时序另案登记；未查清不得宣布无关，也不得一律判当前页FAIL",
+      "endpointMissing": "HTTP状态与约定错误码、归因标签统一读取 test-ledger.json#uncertaintyAttribution（httpStatuses/endpointNotFoundCodes/endpointNotFoundLabel）；命中时仅按该标签记录，无到达目标业务端点证据时不得写成鉴权拒绝或有效写操作被拦截",
+      "baselineConflict": "登记差异并走需求/用例书面变更；变更前按用例原量化预期判定，执行方和开发不得自行忽略或宽泛解释",
+      "suspendedDecision": "用户挂起裁量项只代表暂停，不等于变更验收口径、免除签认或关闭阻塞",
+      "rollback": "评审打回只从对应缺口、证据或修复环节重入；maxRollbackCount和exceedAction引用_shared/workflow-config.json#rollbackRules"
+    },
+    "consistencySweep": {
+      "enabled": true,
+      "targets": ["summary", "priorityStats", "acMatrix", "defects", "observations", "externalBlockers", "overallConclusion", "reportMd", "reportDocx", "MTask"],
+      "checkIdSets": true,
+      "checkStatistics": true,
+      "checkCurrentWording": true,
+      "staleStatementRule": "检索并修正已被新证据推翻的旧风险、旧状态和旧结论；历史修订记录可保留，但当前结论/风险/下一步不得继续沿用",
+      "ledgerChangedAfterReport": "必须重新生成或复验报告，并重新核对任务回写"
+    },
+    "reportWriteback": {
+      "sameVersionRequired": true,
+      "writebackAfterArtifactExists": true,
+      "writebackOnlyAfterValidationPass": true,
+      "taskGetBeforeUpdate": true,
+      "preserveOriginalTaskContent": true,
+      "readbackRequired": true,
+      "readbackFields": ["status", "verified"],
+      "verifiedRule": "verified仅在真实验证完成且有证据时为true；文件生成状态与测试验证状态分开表达"
+    },
+    "dataAndParallel": {
+      "useRegisteredIsolationSegment": true,
+      "recordHistoryCountBeforeImport": true,
+      "beforeAfterSnapshots": true,
+      "finallyRestoreAndReadback": true,
+      "parallelDbTimingSnapshot": true,
+      "preserveHistoricalEvidence": true
+    },
+    "commands": {
+      "workingDirectory": "workspace root",
+      "validate": "python \".trae/skills/bemp-test-common/scripts/test_ledger.py\" validate --ledger \"<ledger.json>\" --markdown \"<ledger.md>\" --expected-ids \"<case-file.md>\" --config \".trae/skills/bemp-test-common/config/test-ledger.json\"",
+      "merge": "python \".trae/skills/bemp-test-common/scripts/test_ledger.py\" merge --ledger \"<ledger.json>\" --decisions \"<review-decisions.json>\" --version \"<new-version>\" --markdown \"<ledger.md>\" --config \".trae/skills/bemp-test-common/config/test-ledger.json\"",
+      "validateReport": "python \".trae/skills/bemp-test-common/scripts/test_ledger.py\" validate --ledger \"<ledger.json>\" --report-md \"<report.md>\" --report-docx \"<report.docx>\" --config \".trae/skills/bemp-test-common/config/test-ledger.json\"",
+      "render": "python \".trae/skills/bemp-test-common/scripts/test_ledger.py\" render --ledger \"<ledger.json>\" --markdown \"<ledger.md>\" --config \".trae/skills/bemp-test-common/config/test-ledger.json\"",
+      "placeholders": "所有尖括号参数由调用方传入，禁止把具体需求、报告名、版本或统计值写入本配置"
+    }
+  },
+
+  "decisionRules": {
+    "baseline_priority": "PRD > 业务需求说明 > 详细设计 > 表结构 > 样例数据（键：baselineDocuments.roles[].priority）",
+    "review_final_authority": "执行方提交证据与建议状态，test-lead-reviewer或指定独立结果评审最终裁决；可升级、维持或降级，状态变化必须记录理由",
+    "required_evidence_level": "整例按基准全部必需断言及所需证据层级判定；方法级、HTTP、DB、日志、截图和UI证据不可互相替代，局部通过不等于整例PASS",
+    "http_ui_not_interchangeable": "HTTP字段通过不替代UI断言；要求UI验证时必须有目标新模块实际加载、操作与渲染结果证据",
+    "console_error_attribution": "先核完整堆栈、请求、路由、阶段和时序；仅与目标页/本次操作有因果关系的异常计入本用例，其他页或公共组件异常另案，未查清不得宣布无关",
+    "endpoint_not_found_semantics": "端点未找到的HTTP状态、约定错误码和标签以 test-ledger.json#uncertaintyAttribution 为唯一配置源；不得在缺少到达目标业务端点证据时写成鉴权拒绝或有效写操作被拦截",
+    "stale_statement_sweep": "收口前清扫summary、优先级、AC、缺陷、观察、外部阻塞、总体结论、报告与任务中的旧表述；已被新证据推翻的当前风险必须修正",
+    "suspended_decision_not_closure": "用户挂起裁量项只代表暂停，不代表验收口径变更、签认完成或阻塞关闭",
+    "quantified_case_expectation_baseline": "用例量化预期是执行判定基准；与PRD冲突须登记并走需求/用例书面变更，变更前按原预期判定",
+    "parallel_self_report_not_acceptance": "并行子智能体自述只作线索，验收以落盘文件、实盘查询和独立复核为准",
+    "empty_or_missing_baseline": "0 字节/缺失按 baselineDocuments.integrityChecks 动作处理，不得当作已读",
+    "implementation_vs_baseline_conflict": "以基准文档为准记录偏差；是否改代码/用例需按裁量项向用户确认",
+    "no_evidence_no_pass": "PASS 必须附真实运行证据（HTTP 原文/DB 快照/日志/截图/单测输出之一组合）；仅代码静态推断最多记 PARTIAL/BLOCKED",
+    "null_vs_zero": "未测量写 null，禁止写 0；BLOCKED 必须写回归条件",
+    "decision_required_before_fix": "合规/签认/多实现口径/影响范围不清的缺陷，修复前先取得用户决策并记录在报告中",
+    "temp_mutation_restore": "任何为构造异常分支的临时数据变更必须快照-变更-验证-恢复-回读确认，失败/中断也要在 finally 恢复",
+    "scope_boundary_fix": "修复仅覆盖已确认缺陷范围，超出范围的相邻缺陷登记不顺手修（除非用户明确要求）"
+  },
+
+  "evidenceAndIsolation": {
+    "evidenceRootTemplate": "aotutests-playwright/reports/{bank}/YYYY-MM/{topic}-{round}-{date}",
+    "dirs": ["evidence", "db", "logs", "scripts", "data", "screenshots"],
+    "resultFiles": ["results.md", "results.json", "defects.md"],
+    "itemFields": ["id", "scenario", "verdict", "local_implementation_result", "requirement_acceptance", "facts", "evidence_paths", "blocked_reason"],
+    "verdictValues": ["PASS", "FAIL", "PARTIAL", "BLOCKED"],
+    "dataIsolation": {
+      "segmentRegister": "test-data/{topic}-test-data.md",
+      "rules": [
+        "每轮使用独立号段，禁止复用历史号段/真实客户号",
+        "禁用号段由测试数据文档登记，禁止在配置/脚本硬编码具体客户号",
+        "历史被合并数据/审计记录禁止物理删除",
+        "临时变更须记录原值与恢复 SQL，恢复后回读一致"
+      ]
+    },
+    "harnessRule": "脚本参数从 _shared/env-config.json 解析；数据库连接目标需校验 schema（防误连）；跨轮脚本可复用但需复制到本轮目录并记录来源"
+  },
+
+  "deploymentFreshness": {
+    "rule": "source_mtime < artifact_mtime < process_start_time",
+    "checks": [
+      {"name": "artifact_sha256", "record": ["path", "size", "mtime", "sha256"]},
+      {"name": "process_identity", "record": ["pid", "start_time", "java_executable", "command_line_key_params"]},
+      {"name": "health", "portsFrom": "_shared/env-config.json", "http_probe": "root_or_known_api_status"},
+      {"name": "log_fatal_scan", "patterns": ["FATAL", "OutOfMemoryError", "ClassNotFoundException", "NoClassDefFoundError", "APPLICATION FAILED TO START"]},
+      {"name": "frontend_effective", "check": "源码 mtime 与 dev server/构建产物对比 + 真实页面含新字段/新文案"}
+    ],
+    "onMismatch": "按 bemp-automation-startserver 门禁通道重新部署/重启并复检；未通过前本轮测试结论无效"
+  },
+
+  "fixVerification": {
+    "cases": [
+      {"id": "V1_baseline", "requirement": "部署新鲜度/制品指纹/健康检查/日志无致命错"},
+      {"id": "V2_defect_direct", "requirement": "原缺陷触发场景直接复现验证（修复后符合预期）"},
+      {"id": "V3_normal_adjacent", "requirement": "正常场景与相邻边界（不误伤/不误拦）"},
+      {"id": "V4_regression", "requirement": "既有核心链路回归抽检与历史缺陷场景"},
+      {"id": "V5_writeback", "requirement": "缺陷状态/结果文件/任务系统回写与状态复核"}
+    ],
+    "requiredEvidence": ["http_raw", "db_before_after", "server_log", "test_output", "artifact_fingerprint"],
+    "independentVerifier": true,
+    "restoreCheck": "临时构造的状态必须回读确认已恢复（如任务历史/营业日/锁 key/临时触发器）"
+  },
+
+  "closeout": {
+    "files": [
+      {"name": "results.md", "required": true, "content": ["统计总览", "环境指纹", "分组逐项结果", "缺陷清单", "证据索引"]},
+      {"name": "results.json", "required": true, "schemaKeys": ["environment", "items", "defects"]},
+      {"name": "defects.md", "required": true, "content": ["缺陷/偏差", "严重度", "证据", "状态"]},
+      {"name": "report_md", "required": true, "namingTemplate": "{prefix}_{topic}_{round}报告_{date}.md"},
+      {"name": "report_docx", "required": true, "namingTemplate": "{prefix}_{topic}_{round}报告_{date}.docx", "conversion": "python-docx，校验标题数/表格数/中文正常"}
+    ],
+    "statisticsSource": "任务系统/DB 实时查询为准，报告与结果文件使用同一快照时间",
+    "consistencyRule": "results.md / results.json / defects.md / 报告 / 任务系统 五处统计必须一致；不一致先修正再交付",
+    "evidenceIndexRule": "证据索引中的路径必须真实存在（Glob 核实），禁止引用不存在的文件",
+    "ledgerValidation": "python \".trae/skills/bemp-test-common/scripts/test_ledger.py\" validate --ledger \"<ledger.json>\" --markdown \"<ledger.md>\" --expected-ids \"<case-file.md>\" --config \".trae/skills/bemp-test-common/config/test-ledger.json\"",
+    "mergeCommandTemplate": "python \".trae/skills/bemp-test-common/scripts/test_ledger.py\" merge --ledger \"<ledger.json>\" --decisions \"<review-decisions.json>\" --version \"<new-version>\" --markdown \"<ledger.md>\" --config \".trae/skills/bemp-test-common/config/test-ledger.json\"",
+    "reportDocxValidation": "python \".trae/skills/bemp-test-common/scripts/test_ledger.py\" validate --ledger \"<ledger.json>\" --report-md \"<report.md>\" --report-docx \"<report.docx>\" --config \".trae/skills/bemp-test-common/config/test-ledger.json\"",
+    "sameVersionRequired": true,
+    "writebackAfterArtifactExists": true,
+    "writebackOnlyAfterValidationPass": true,
+    "taskGetBeforeUpdate": true,
+    "readbackRequired": true,
+    "taskReadbackFields": ["status", "verified"],
+    "ledgerChangedAfterReport": "必须重新生成或复验报告，再次校验ID与统计，并重新核对任务回写",
+    "staleStatementSweepRequired": true,
+    "snapshotAndReviewIdempotencyRequired": true
+  },
+
+  "applicability": {
+    "useWhen": [
+      "存在明确 PRD/需求说明/设计文档的功能测试、验收测试、回归测试",
+      "已有测试资产可复用、需要增量测试与未闭环项复测的场景",
+      "测试发现缺陷后的修复-部署-验证闭环",
+      "多轮测试（round1/round2/...）需要证据留档与交付收口"
+    ],
+    "avoidWhen": [
+      "无任何基准文档的探索性测试（先补需求梳理）",
+      "纯性能/压力测试（走 bemp-jmeter-test）",
+      "纯安全测试（走安全工具/安全评审）",
+      "纯代码静态审查（走代码评审技能）",
+      "生产环境变更与验收（本流程仅限测试环境，生产签认按变更流程）"
+    ]
+  }
+}

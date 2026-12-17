@@ -147,8 +147,13 @@ bank-specific (bemp-testcase-generator/config/test-cases/{bank_id}/*.yaml)
 
 1. **BLOCKED 不停摆**：单条用例 BLOCKED → 登记进 BLOCKED 清单（用例ID+阻塞原因+证据）后继续执行下一条；仅 precheck_gate 门禁 FAIL 才整体停止
 2. **证据强制**：每条结果（PASS/FAIL/BLOCKED）必须附证据——截图（落 screenshots/）、报文原文（落 logs/）、DB 结果原文（落 logs/ 或 evidence/）至少其一
-3. **禁止推测通过**：无证据的用例一律不得标 PASS，只能标 BLOCKED（缺证据）并补采后重判
-4. BLOCKED 清单与报告回传遵守 T7 摘要规约
+3. **禁止推测通过**：无证据不得判 PASS；已执行但证据未采全记 PARTIAL，外部依赖导致剩余断言无法执行记 BLOCKED，未选择执行记 NOT_RUN，并按缺口补采或重判
+4. **整例状态不同于子项状态**：局部步骤、方法、接口或 HTTP 断言通过，不等于整例 PASS；整例必须覆盖基准用例全部必需断言和所需证据层级，HTTP 通过不能替代必需的 UI 验证，UI 证据须证明目标新模块实际加载与渲染
+5. **执行方只提交建议裁决**：补测后输出逐项 decisions 与证据索引，由独立结果评审最终确认、维持、升级或降级；不得直接覆盖最终台账，状态变化必须附理由
+6. **安全写探针先证到达控制点**：区分端点未找到、鉴权拒绝、业务拒绝和有效写入拦截，并核对响应与 DB 前后状态；端点不存在或约定错误码不得解释为鉴权或写操作已拦截
+7. **异常先归因再计入**：先核完整堆栈、请求、路由、发生阶段和时序；仅与目标页/本次操作有因果关系的异常计入本用例，其他页面或公共组件异常另案登记，未查清不得宣布无关
+8. 多轮补测的隔离、幂等合并、版本快照和一致性清扫按 [多轮测试证据台账操作手册](../bemp-test-common/references/multi-round-evidence-ledger.md) 执行
+9. BLOCKED 清单与报告回传遵守 T7 摘要规约
 
 ## 测试前预检三连（Step 0，自动化连贯执行）
 
@@ -367,11 +372,11 @@ Vue懒加载路由未注册时，直接URL导航会被路由守卫回退到主�
 
 | 分类 | 说明 | 处理策略 | 是否FAIL |
 |:---|:---|:---|:---|
-| `business` | TypeError/ReferenceError/ChunkLoadError/Vue渲染错误 | 报告 | 是 |
-| `environment` | WebSocket失败/favicon缺失/SourceMap缺失 | 忽略 | 否 |
-| `network` | API超时/连接拒绝/5xx错误 | 警告 | 否（视情况升级） |
+| `business` | TypeError/ReferenceError/ChunkLoadError/Vue渲染错误 | 先核对完整堆栈、发生阶段、路由组件、操作时序和调用链；仅与目标页面/本次操作有因果关系时计入当前用例 | 有因果关系时是；其他页面/公共组件异常另案，归属未查清不得直接忽略或一律判当前页FAIL |
+| `environment` | WebSocket失败/favicon缺失/SourceMap缺失等环境或资源噪音 | 结合来源页面、阶段、功能影响和时序判断；无目标功能影响且有证据时可排除，否则登记并继续核查 | 不得仅凭模式一律忽略；影响目标断言时升级为FAIL/阻塞 |
+| `network` | API超时/连接拒绝/5xx错误 | 核对请求路径、所属页面、是否目标接口、响应与业务副作用；目标接口失败按断言和影响判定，其他请求另案 | 视归属和影响升级，不得仅凭网络模式一律不FAIL |
 
-分类规则按 `classification_rules` 数组顺序匹配（`pattern_type`: contains/regex/equals），未匹配的默认归为 `business`（确保未知错误不被静默忽略）。典型：`WebSocket connection failed` → environment；`TypeError` → business；`NET:ERR_TIMEOUT` → network。
+分类规则只提供初步模式，不替代归属分析。按 `classification_rules` 数组顺序匹配（`pattern_type`: contains/regex/equals），未匹配的默认归为 `business`（确保未知错误不被静默忽略）。典型：`WebSocket connection failed` → environment 线索；`TypeError` → business 线索；`NET:ERR_TIMEOUT` → network 线索。最终归因必须遵循 [多轮测试证据台账操作手册 §6](../bemp-test-common/references/multi-round-evidence-ledger.md#6-异常归因与端点语义)：其他页面或公共组件异步异常凭堆栈、网络、路由和时序另案登记；未查清不得宣布无关。
 
 > 完整配置见 `config/ignorable-errors.json`（三分类定义/11条分类规则/报告格式/银行级覆盖/workflow步骤）
 
@@ -505,6 +510,14 @@ Chrome DevTools MCP 仍无法处理（问题位于操作系统对话框或桌面
 > 完整用例索引（含脚本覆盖/缺失标注、用例数、覆盖范围）详见 `bemp-test-common/test-index.json`。
 > 用例文件位于 `bemp-test-common/test-cases/` 目录下，按子系统（common/sm/bm/be/ce）组织。
 > 用例合计约 288 条，25 条目。详细条目以 test-index.json 为准，不在本文件重复列举。
+
+## 基准测试运行态证据与可恢复构造（复盘沉淀，配置驱动）
+
+配置源：`config/data-readiness-check.json`（新增检查项 `runtime-state-mutation-restore-protocol`、`lock-branch-probe`、`evidence-closeout-check`）；流程总览见 `bemp-test-common/config/requirement-baseline-flow.json`。
+
+- **异常/缺失分支可恢复构造**：需要构造"任务未执行/失败、记录缺失、数据异常"等运行态分支时按五步执行——快照（原值/ID）→ 变更 → 验证（断言并留证）→ 恢复 → 回读确认一致；恢复放 finally 路径，中断/失败也要恢复；仅限测试环境隔离数据，禁止删除历史（键：`checks[type=runtime-state-mutation-restore-protocol]`）。
+- **锁等待/拒绝分支探针**：自然并发未稳定命中锁分支时，按应用实际锁 key 规则（从代码/框架实现或运行时 Redis 观察获取，禁止猜测硬编码）预置同 key 锁再调用业务验证提示/零写入/日志，验证后清理并回读 Redis 无残留；自然并发"无脏写"证据不可省略（键：`checks[type=lock-branch-probe]`）。
+- **证据与收口**：PASS 必须附可复核证据（HTTP 原文 / DB 前后快照 / 日志 / 截图 / 单测输出），仅静态推断或历史复用不得判本轮 PASS；未测量写 null 不写 0；BLOCKED 带回归条件；收口时统计以实时查询为准并核对 results/报告/任务系统一致（键：`checks[type=evidence-closeout-check]`）。
 
 ## 适用与不适用场景
 

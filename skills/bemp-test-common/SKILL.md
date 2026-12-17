@@ -1,8 +1,8 @@
 ---
-name: "bemp-test-common"
-version: "1.1.0"
-description: "BEMP 测试体系共享资源层。为 bemp-testcase-generator（用例编写）和 bemp-webapp-testing（用例执行）提供统一的参考文档、用例文件和用例索引，确保单一数据源。"
-whenToUse: "需要查阅 BEMP 系统功能地图、测试优先级矩阵、用例编写标准、测试数据管理指南，或需要访问 test-cases/ 目录中的用例文档时"
+name: bemp-test-common
+version: "1.2.0"
+description: BEMP 测试共享资源与多轮证据台账。用于用例索引、测试标准、结果复核、统计对账、评审合并、版本快照和报告一致性校验。
+whenToUse: "需要查阅 BEMP 系统功能地图、测试优先级矩阵、用例编写标准、测试数据管理指南，或需要访问 test-cases/ 目录；也适用于多轮测试台账、结果复核、统计对账、证据链、评审合并、版本快照和报告一致性校验"
 triggers:
   - "功能地图"
   - "优先级矩阵"
@@ -10,6 +10,11 @@ triggers:
   - "test-cases/"
   - "test-index.json"
   - "测试数据管理"
+  - "多轮测试台账"
+  - "结果复核"
+  - "统计对账"
+  - "证据链"
+  - "版本快照"
 ---
 
 ## 配置加载铁律（取参前必读）
@@ -44,11 +49,16 @@ bemp-test-common（共享资源：用例文档 + 参考指南 + 用例索引）
 bemp-test-common/
 ├── SKILL.md                          本文件
 ├── config/                           技能配置（规范参数/门禁/命名约定）
+│   ├── requirement-baseline-flow.json 基准流程与多轮台账闭环参数
+│   └── test-ledger.json              台账状态/校验/合并/版本化/报告校验参数
 ├── references/                       共享参考文档
 │   ├── website-functional-map.md     功能地图：6子系统 285+ 页面清单、路由映射
 │   ├── test-priority-matrix.md       优先级矩阵：P0-P3 分级、高风险场景
 │   ├── testing-standards.md          用例编写标准、BEMP 特有验证点
-│   └── test-data-management.md       Oracle MCP 测试数据准备流程、核心表结构
+│   ├── test-data-management.md       Oracle MCP 测试数据准备流程、核心表结构
+│   └── multi-round-evidence-ledger.md 多轮补测、独立评审、显式合并与同版本交付手册
+├── scripts/
+│   └── test_ledger.py                台账校验/评审合并/Markdown渲染（标准库）
 ├── test-cases/                       用例文档（按 common/sm/bm/be/ce 子系统）
 │   ├── common/                       通用/登录
 │   ├── sm/                           系统管理
@@ -148,14 +158,74 @@ Step 4: 字段可见后设置值并验证
 
 > ⚠️ **已知设计权衡**：银行基础信息（`name`、`url_prefix`）在 `bemp-testcase-generator/config/generator-config.json` 和 `bemp-webapp-testing/config/test_config.json` 中各自维护，目前未提取到本技能。原因是两个配置的银行字段用途不同（generator 仅需 name/url_prefix，testing 还需 login/pages/component_base 等运行时字段），强行合并会导致配置臃肿。后续如冲突加剧可考虑将 name/url_prefix/active_bank 提取到本技能统一管理。
 
+## 基准文档驱动全面测试流程（配置驱动，复盘沉淀）
+
+流程配置唯一来源：`config/requirement-baseline-flow.json`（取参：`python "..\_shared\load_config.py" --file "config\requirement-baseline-flow.json" --get <key>`；参数名/号段/目录/环境值不在本文件重复定义）。
+
+### 固定流程（键：`testFlow.phases` / `testFlow.order`）
+
+```
+baseline_audit → asset_inventory → delta_plan → deploy_fingerprint → incremental_verify
+→ core_regression → open_item_retest → defect_register → fix_verify → closeout_report
+```
+
+- `asset_inventory` 与 `deploy_fingerprint` 可并行（`testFlow.parallelizable`）；新缺陷/用户反馈从 `defect_register`/`fix_verify` 重入（`testFlow.reEntry`）。
+- `baseline_audit`：按 `baselineDocuments.roles` 解析基准文档，执行 `integrityChecks`（0 字节/缺失按动作阻断或登记），按 `openItemsExtraction` 生成 decision-register。
+- `delta_plan`：需求条目 × 现有用例 × 历史证据差异矩阵，登记本轮号段与证据目录（`evidenceAndIsolation`）。
+- `deploy_fingerprint`：`deploymentFreshness` 三重链（源码 mtime < 制品 mtime < 进程启动时间）+ SHA/PID/端口/日志致命扫描 + 前端生效校验。
+- `incremental_verify` / `core_regression` / `open_item_retest`：无证据不得 PASS；未测量写 null 不写 0；BLOCKED 带回归条件（键：`decisionRules`、`evidenceAndIsolation`）。
+- `defect_register` / `fix_verify`：统一缺陷编号与严重度；修复前裁量项先取得用户决策；修复与验证角色分离；验证项按 `fixVerification.cases`。
+- `closeout_report`：按 `closeout.files` 产出 results.md/results.json/defects.md/报告 md+docx；统计以任务系统/DB 实时查询为准（`closeout.statisticsSource`），五处统计一致、证据索引路径真实存在。
+
+### 判断逻辑摘要（键：`decisionRules`）
+
+| 判断点 | 规则 |
+|---|---|
+| 文档冲突 | `baselineDocuments.roles[].priority` 小者为准并登记差异 |
+| 空/缺失基准 | `integrityChecks` 动作处理，不得当作已读 |
+| 实现与基准冲突 | 以基准为准；是否改代码/改用例须按裁量项确认 |
+| 证据缺失 | 仅静态推断最多 PARTIAL/BLOCKED，禁止 PASS |
+| 临时改造异常分支 | 快照→变更→验证→恢复→回读，失败/中断也要恢复（`decisionRules.temp_mutation_restore`） |
+| 修复范围 | 仅覆盖已确认缺陷，相邻问题登记不顺手改（`decisionRules.scope_boundary_fix`） |
+
+**适用**：有 PRD/需求说明/设计文档的功能测试、验收、回归、缺陷修复验证与多轮交付收口（详见 `applicability.useWhen`）。
+**不适用**：无基准文档的探索测试、性能测试、安全测试、纯代码静态评审、生产环境变更验收（详见 `applicability.avoidWhen`）。
+
+## 多轮补测与版本化台账
+
+适用于已有用例、历史台账和新增证据的续跑、验收、回归及修复复验。完整判定、异常归因、数据隔离、幂等合并和回写规则见 [多轮测试证据台账操作手册](references/multi-round-evidence-ledger.md)。
+
+流程参数唯一来源为 `config/requirement-baseline-flow.json → multiRoundLedger`；状态字段、合并、版本化与报告检查参数来源为 [config/test-ledger.json](config/test-ledger.json)。固定 10 步：
+
+1. **续跑盘点**：实盘读取用例、台账、快照、报告、缺陷和任务，不采信口述统计。
+2. **缺口分诊**：区分未执行、证据不足、实测失败、外部阻塞、修复复验、口径冲突和归因待查。
+3. **隔离补测**：按基准全部必需断言和证据层级补测，临时变更最终恢复并回读。
+4. **独立评审**：执行方提交建议，独立结果评审核对证据并作最终裁决。
+5. **修复复验（如需）**：修复与验证分离，验证原场景、正常场景及要求的回归范围。
+6. **显式裁决 merge**：仅合并评审 decisions，保留理由、评审历史、未知字段和旧版本快照。
+7. **全局一致性清扫**：核对统计、优先级、AC、缺陷、观察、外部阻塞、结论、报告、任务及旧风险表述。
+8. **同版本报告**：由当前台账生成报告，校验用例结果表逐行状态/名称/优先级/证据级别、当前统计表和版本 token；正文 ID 提及不能替代表格逐行校验。台账再变更必须重新生成或复验。
+9. **任务回写**：先 get 保留原文，文件存在且校验通过后才写“已生成”，写后回读 status/verified。
+10. **交付校验**：台账与报告 validate `FAIL=0`，WARN 逐条复核，未闭环项保留回归条件。
+
+从工作区根目录执行，尖括号参数由调用方传入：
+
+```powershell
+python ".trae/skills/bemp-test-common/scripts/test_ledger.py" validate --ledger "<ledger.json>" --markdown "<ledger.md>" --expected-ids "<case-file.md>" --config ".trae/skills/bemp-test-common/config/test-ledger.json"
+python ".trae/skills/bemp-test-common/scripts/test_ledger.py" merge --ledger "<ledger.json>" --decisions "<review-decisions.json>" --version "<new-version>" --markdown "<ledger.md>" --config ".trae/skills/bemp-test-common/config/test-ledger.json"
+python ".trae/skills/bemp-test-common/scripts/test_ledger.py" validate --ledger "<ledger.json>" --report-md "<report.md>" --report-docx "<report.docx>" --config ".trae/skills/bemp-test-common/config/test-ledger.json"
+```
+
 ## 适用与不适用场景
 
 **适用**：
 - 用例编写/执行技能需要查阅或更新共享资源（功能地图/优先级矩阵/测试标准/用例文档/用例索引）
 - 用例文件新建、统计口径变更、索引三处核对、口径锚点快照登记
+- 多轮测试台账续跑、结果复核、统计对账、证据链整理、显式评审合并、版本快照与同版本交付
 - 多技能间需要单一数据源仲裁（以本技能资源为准）
 
 **不适用**：
+- 无基准探索测试、纯性能/安全专项、生产变更验收的台账闭环（按对应专项或变更流程处理）
 - 直接执行测试（走 `bemp-webapp-testing` / `bemp-chrome-devtools-test`）
 - 用例内容设计/生成（走 `bemp-testcase-generator`）
 - 测试数据 SQL 落库执行（走 `bemp-implementation-engineer` + DB MCP 通道）

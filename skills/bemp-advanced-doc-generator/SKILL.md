@@ -219,6 +219,18 @@ node scripts/cli.js -t excel-custom --excel-doc-type test-case-custom --md-files
 | [DETAILS.md](./DETAILS.md) | 图表混合方案、质量审核、版本迭代、章节填充策略、文档内容管理、蓝色文本清理、xlsx模板填充、银行级配置、Excel从零生成 | 需要了解详细操作逻辑、配置参数、管线细节时 |
 | [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) | 失败处理矩阵、复盘经验、适用/不适用场景、通用化设计原则 | 遇到失败场景需要排查、了解历史问题和对策时 |
 
+## 测试交付收口清单（复盘沉淀，配置驱动）
+
+流程与文件清单参数源：`bemp-test-common/config/requirement-baseline-flow.json → closeout`（`files`/`statisticsSource`/`consistencyRule`/`evidenceIndexRule`）。
+
+- **交付物**：按 `closeout.files` 生成 results.md、results.json、defects.md、报告 md 与同名 docx；命名走 `namingTemplate`（`{prefix}`/`{topic}`/`{round}`/`{date}` 由调用方传入，不在技能内写死需求名/日期）。
+- **统计以实时查询为准**：`statisticsSource`（任务系统/DB 实时快照）为准，`results.md`/`results.json`/`defects.md`/报告/任务系统五处统计一致后再交付；禁止沿用旧报告数字。
+- **证据索引真实存在**：交付前对索引路径做存在性核对（`evidenceIndexRule`）。
+- **报告与台账同版本**：报告必须由当前台账版本生成，当前结论、统计、风险与外部阻塞不得沿用旧版；生成后调用 `bemp-test-common/scripts/test_ledger.py validate --report-md "<report.md>" --report-docx "<report.docx>"`（同时传入当前 `--ledger` 与配置）核对全部用例 ID 和统计，具体命令以 `closeout.reportDocxValidation` 为准。
+- **产物先行再回写**：若报告生成与 MTask 回写并行，任务结果只能在报告文件实际存在、非空且上述校验通过后写“已生成”；回写前先 get 保留原文，回写后回读 status/verified，verified 必须与真实验证证据一致。
+- **台账后变即失效重验**：报告完成后如台账再次变更，必须重新生成或复验报告，重新核对 ID、统计和任务状态，禁止只更新台账而保留旧报告。
+- **md→docx**：用 python-docx 转换并校验标题数/表格数/中文显示正常；源路径、目标路径、校验项由调用参数传入。
+
 ## 适用与不适用场景
 
 **适用**（满足任一即进入本技能）：

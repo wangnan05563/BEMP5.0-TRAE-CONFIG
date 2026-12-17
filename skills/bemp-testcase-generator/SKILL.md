@@ -278,6 +278,14 @@ bemp-testcase-generator/
 | `self_check_rules` | 测试方式标注自校验规则（3 项检查） |
 | `config_inheritance` | 三级配置继承机制（skill → project → bank） |
 
+## 基准文档对齐与预期修订（复盘沉淀，配置驱动）
+
+配置键：`config/generator-config.json → baseline_alignment`（文档优先级来源：`bemp-test-common/config/requirement-baseline-flow.json → baselineDocuments.roles`）。
+
+- **预期以基准为准**：PRD/需求说明/详细设计/表结构优先级由 `precedence_source` 定义；实现或旧用例断言与基准冲突时，走 `expectation_revision` 生成修订记录（旧预期/新预期/基准引文/决策依据），禁止改预期迁就实现。
+- **缺陷回归用例**：每个已修缺陷按 `defect_regression_cases.must_cover` 覆盖（原触发场景 + 修复后正常场景 + 相邻边界），沿用原 series 分配编号并绑定缺陷号。
+- **待签认项标注**：用例涉及未决/待签认口径时按 `open_item_annotation` 标注 decision_code/status，本地实测通过只能记 local PASS，`requirement_acceptance` 不写 PASS。
+
 ## 复盘沉淀规则（F6/F7a/F7b）
 
 > 来源：本轮"审批&指导利率改造"实测复盘。以下规则参数均走 `config/generator-config.json`，文档只引用配置键。
@@ -311,6 +319,8 @@ bemp-testcase-generator/
 ### 评审必修项闭环
 
 评审 FAIL（严重/主要>0）→ 编制方逐条修正 → 复评核验闭环 → PASS 才进执行；**不回退重编，就地修**。修正与复评可多轮，直至复评通过。
+
+用例中的量化预期是执行判定基准。若与 PRD 冲突，必须登记差异并走需求/用例书面变更；执行方和开发不得自行忽略或改用宽泛解释，变更前仍按原预期判定。**用例评审与执行结果评审分工不同**：用例评审审查用例本身的完整性、准确性和可执行性；执行结果评审由独立评审角色依据原始证据和基准全部必需断言，对整例状态及升降级作最终裁决，详见 [多轮测试证据台账操作手册](../bemp-test-common/references/multi-round-evidence-ledger.md)。
 
 ## 智能体操作指南
 

@@ -1,7 +1,7 @@
 ﻿{
-    "generatedAt":  "2026-11-11 09:50:14",
+    "generatedAt":  "2026-12-10 11:10:22",
     "bankCode":  "hnnxbank",
-    "fileCount":  416,
+    "fileCount":  418,
     "files":  [
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-adapter-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\adapter\\msg\\client\\approve\\BOPC040101MessageConverter.java",
@@ -65,7 +65,7 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-adapter-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\adapter\\msg\\client\\core\\POBM040101MessageConverter.java",
-                      "sha256":  "5AD87B83D7454B84FFD66FAE6BE05757C1FCEAEE17BCCA684D208491567DCBE1"
+                      "sha256":  "92004145D4D6E1269CBDF880827A67C496CC23176BDAFC8059B4615C72DB028F"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-adapter-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\adapter\\msg\\client\\core\\POPC020101MessageConverter.java",
@@ -493,15 +493,15 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-api\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\prod\\dto\\guide\\HnnxGuideMatrixImportReqDto.java",
-                      "sha256":  "64927C02A0E0AB605FF543BAF1CB5C5C5E2B0741F7E629217A72D5CCA16C2C59"
+                      "sha256":  "D36C3C22024178F1E6A40032B5E08D1B1D0A61A0D70294A89F607FE16DB1D7B3"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-api\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\prod\\dto\\guide\\HnnxGuideMatrixImportResultDto.java",
-                      "sha256":  "57BA535229120F43C0D626B3A83B128D02BE6ED467B5EBB290C1CFA6C8CD44F7"
+                      "sha256":  "C66918A88D576AFE9F93839991E7AAD2257CEFD9901FE794D047C6AAA0ED9FEC"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-api\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\prod\\dto\\guide\\HnnxGuideMatrixRowDto.java",
-                      "sha256":  "AA5940D9E5F6268B9196144C0BB6082708E84DF1D085525C794F5CECB4506BA6"
+                      "sha256":  "4EBBB807EF5E991EFC4E6AE9BAD5E27CB808E044B8BFFD5A8365014D547D2334"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-api\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\prod\\service\\guide\\HnnxGuideMatrixImportService.java",
@@ -605,15 +605,15 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-api\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\ce\\disc\\service\\HnnxDiscGuideRateService.java",
-                      "sha256":  "578A9F3621B36C8D5418F3DBE935F9DB2CD1D9B62CA0116EBE1CC1FF3527055F"
+                      "sha256":  "142CAC35BE8D7D88E93B9AFA5ED416F0F22527E607FF646079A883228E29E5DA"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-api\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\common\\HnnxCommonConst.java",
-                      "sha256":  "B130A7564D8EF10F24047BDE71CBF2E55CCBF5EAD855FA998C8191B08C1474EB"
+                      "sha256":  "C1192A3F295877A54D63643D411D73A2513CE6537BB129E0D1585EA02883E48C"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-api\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\common\\HnnxGuideMatrixConst.java",
-                      "sha256":  "4655D3353F9B7EF1AB563FBE84D4FAF3936452F61EDD7AC66E368BF80207E06D"
+                      "sha256":  "A6F4D02A93B728FD95C0D785B8EF0A31C1C0E7ECF232FC4D3C3E64F2B854B899"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-api\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\pb\\prsttn\\service\\HnnxbankPrsttnScenelService.java",
@@ -909,7 +909,11 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\be\\market\\service\\impl\\quote\\rebuy\\HnnxRebuyApplyServiceImpl.java",
-                      "sha256":  "4833766C1611107CE59123213594F7D1D71A1CF12B5AE99D5EE33D41D5517401"
+                      "sha256":  "CF6B735E7E02655E295EF3F524E2A6FCBDA9FD90778D7859C5B1A089038E397B"
+                  },
+                  {
+                      "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\be\\market\\service\\impl\\quote\\rebuy\\HnnxRebuyReceiveDraftServiceImpl.java",
+                      "sha256":  "7E17DB3DB037855F7DF479192BD094919EE3612018A616AC2F19B1B1DD772797"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\be\\market\\service\\impl\\quote\\sale\\HnnxBankSaleApplyServiceImpl.java",
@@ -949,7 +953,7 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\cust\\controller\\acct\\HnnxCustAcctController.java",
-                      "sha256":  "FA5561837B07F29768D4D4CFD5BBAED2D07C43281FB570F8FAAECFDEBB9E0249"
+                      "sha256":  "1E42545D65995F5DA95031DB85049261FA9AC705E9CD430958A6825DB335802D"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\cust\\controller\\corp\\HnnxCustCorpController.java",
@@ -961,11 +965,11 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\cust\\service\\impl\\acct\\HnnxbankCustAcctServiceImpl.java",
-                      "sha256":  "B9847B395064E909915E7A5F8D5C1FE353BE5412EE9BFABF7959523F274C214D"
+                      "sha256":  "C841C50D7B1D2CA29C0A2A3BEF070F6A27086FC4C2F2D4E7AADE1BA4B706A661"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\cust\\service\\impl\\acct\\HnnxCustAcctQueryServiceImpl.java",
-                      "sha256":  "30EB3537EB7A3FE6E38D73D8FF16B4F738E9542AF779E4AFD2AAD18A8F7E8D90"
+                      "sha256":  "60C78B3F9ADF625009EE18CC302CBCE6F84A50D03705D68A4F478934B4E7577A"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\cust\\service\\impl\\corp\\HnnxbankCustCorpServiceImpl.java",
@@ -977,7 +981,7 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\prod\\controller\\guide\\HnnxGuideMatrixImportController.java",
-                      "sha256":  "0D8AD33E8E80ED4849E880D39D9E145B78AD6CCCFFB315586BB11EE3EF848BBB"
+                      "sha256":  "DEEA7F6EA0E399FC84CF4C0CD715A0F105AD6145578FC0FD484536BB93988FD5"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\prod\\dao\\guide\\HnnxProductGuideHisDao.java",
@@ -985,7 +989,7 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\prod\\dao\\guide\\entity\\HnnxProductGuideHis.java",
-                      "sha256":  "6295F1390D6929DF822AB5D23D7E00CB7916F5DF83D12C841814984A140D82D9"
+                      "sha256":  "333563CC9B731A29256B06A81241E5FB94F9B7F8090C621B3007FB917D398508"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\prod\\dao\\guide\\entity\\HnnxProductGuideRateRef.java",
@@ -993,11 +997,15 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\prod\\service\\impl\\guide\\HnnxGuideMatrixImportServiceImpl.java",
-                      "sha256":  "88C5D6CDE5DA0F35F3800679F67C2AD8FAE837CB5689C82D1BCE234D94AAE467"
+                      "sha256":  "D5A52A1589C3ED4E6A0481EC79D38E5191E29D8D13D938045A44883156BDEAB8"
+                  },
+                  {
+                      "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\prod\\service\\impl\\guide\\HnnxProductGuideHisServiceImpl.java",
+                      "sha256":  "76223BC3843D8EBEDEFA4B2A7BFE23DC64397AE4CFA27173643F868025757BAB"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\prod\\util\\guide\\HnnxGuideMatrixExcelParser.java",
-                      "sha256":  "6338DE1D071D8435E02D7244E7865C88AC8458F60A3093D6E640EA0D56D73AC9"
+                      "sha256":  "3DC3080219A7073456628BA4DFC934F1C94FFA623E00B0A356A889F56C846369"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\bm\\sign\\aspect\\HnnxCustSignRegisterAspect.java",
@@ -1049,7 +1057,7 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\ce\\acpt\\atom\\issue\\impl\\HnnxBankAcptTrackOccurQueryAtomImpl.java",
-                      "sha256":  "BA8EA2AF9653F5666F5C5466AA35F14E1E806114BCD7255EAB31D0DAD2226737"
+                      "sha256":  "124D5248E63822D748FCB534CE47B464013E9D3381500FBE5735DBCEEECF08A6"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\ce\\acpt\\controller\\HnnxAcptDueDeductController.java",
@@ -1105,7 +1113,7 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\ce\\disc\\atom\\impl\\HnnxDiscOccurAtomImpl.java",
-                      "sha256":  "9711B2B9098233A5CB909F8B6DCDA0848EDC49B66DDBD37082B03C3734DA545A"
+                      "sha256":  "A196686A0C6905C37B2A8EF221924AD5E2774616552D99F207645BDE77088990"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\ce\\disc\\controller\\HnnxBankDiscElecController.java",
@@ -1201,7 +1209,7 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\ce\\disc\\service\\impl\\HnnxBankDiscBillServiceImpl.java",
-                      "sha256":  "462A0ECD8FCE3CE794C1D27A5EABB0E32DD1B3B7AA12268DC74391798E9F7D47"
+                      "sha256":  "25698F6F1FDEDC65CA4E242E0CC39BE4EB3FD40E838D1030311417F8E4064D97"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\ce\\disc\\service\\impl\\HnnxBankDiscReCheckServiceImpl.java",
@@ -1217,7 +1225,7 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\ce\\disc\\service\\impl\\HnnxDiscGuideRateServiceImpl.java",
-                      "sha256":  "08C69EDA9563D9541C2DCDA68C19562C5C7003960FBC962CB6B3B37AD7F552B4"
+                      "sha256":  "C0CF31566A7B1590852F06C0E52496C98BD00FF5D12DE5460ECBA233CDD7905C"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\ce\\disc\\service\\impl\\HnnxDiscSignServiceImpl.java",
@@ -1245,7 +1253,7 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\common\\city\\HnnxCityBranchQueryService.java",
-                      "sha256":  "69ACFE7AB84DA4FF2E6B4AA67B261D0F85D7B066EB0CC61DBB33BC998BDA4098"
+                      "sha256":  "CAEBC0F6AB61C5735C5E523E3C4886CD492AAA700426F6F5D8E1F6076FDAA759"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\disc\\elec\\dao\\HnnxBankDiscCustLimitInfoDao.java",
@@ -1281,11 +1289,11 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\pc\\acct\\atom\\impl\\HnnxBankBalanceRegisterAtomImpl.java",
-                      "sha256":  "1848154D9E3FDF79A1E3F411E3F1E2BB347E86753B5CED2B2DB8C2887609C773"
+                      "sha256":  "3228AA311F1B28351DB918E81A6B85CD8C365B2AF1D3FE7201F33BDEEB6934A1"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\pc\\acct\\atom\\impl\\HnnxBankBlanceRegisterHistoryAtomImpl.java",
-                      "sha256":  "A9A2C5FD5B159886C3335D1F350F02376161D512F60D84062D38CFE168D1D2F1"
+                      "sha256":  "5D27EF0138A04E7D4255F9D5528CD1B5269EF61B2D05A06D3E2979FB1DCC0786"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\pc\\acct\\service\\impl\\HnnxBankAcctScenelServiceImpl.java",
@@ -1421,11 +1429,11 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\pc\\flow\\atom\\audit\\impl\\HnnxBankAuditFlowAtomImpl.java",
-                      "sha256":  "261FC97A6EAA8CF13C8B224112A4947ACCF7BB7F3F7E72EEDA3CC94FD7802BB4"
+                      "sha256":  "CCF944B9CABD79503EF706789AC11BEE3B584474FA1DA5577843CDDC455FCDC2"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\pc\\flow\\atom\\audit\\impl\\HnnxBankAuditRouteAtomImpl.java",
-                      "sha256":  "7A74B092722D832D6F55EB8D96EB258C600B9DE7D90AF0472E3689521BDB2A2B"
+                      "sha256":  "CE65DE8FB3F478538158123C2422EAC3493BEBCFFA13CAEA7D32FBD591451207"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\pc\\flow\\atom\\audit\\impl\\HnnxBankAuditStationRoleAtomImpl.java",
@@ -1453,19 +1461,19 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\pe\\busiqry\\dto\\HnnxAcptOccurBillDto.java",
-                      "sha256":  "FC744D0E6B187668E96B2D95A3396BC24165EBD861A54E2061893CFE90C6DA7E"
+                      "sha256":  "E7F795739F8634C0C82B194C00DFC39DD765503434E0C0AC55AADDB02E4122D4"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\pe\\busiqry\\dto\\HnnxBalanceRegisterDto.java",
-                      "sha256":  "B0F69AB12F1716EEB918A7C956C7F81FDBA5BD775B50107E3A45B8B5EEE9F079"
+                      "sha256":  "44944B5683ED2AF80C7084F4D82796D9AC650CB6640DDA3D19F329AE63C53029"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\pe\\busiqry\\dto\\HnnxBalanceRegisterHistoryDto.java",
-                      "sha256":  "BF3D8021EAA1936D72358BF2C7400374D92F88ED275BD7B5F5DCB6C59A65435C"
+                      "sha256":  "2B0A24AE02D8E18FE166F130BCE8F0506645FECD6BB21F3F79B5C5A8E13E028E"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\pe\\busiqry\\dto\\HnnxDiscOccurBillDto.java",
-                      "sha256":  "F80EABDDC1FBEF4F2BE404D84293876D8D0CDA8FF42E6048517CC29F016BA3C1"
+                      "sha256":  "5E092697A0FA4FB6B543CB8F97772604EDC6C3B4E875397CDC64F4D24A82C0F9"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\plugins\\billlabel\\service\\impl\\HnnxbankAcptBillLabelManagerServiceImpl.java",
@@ -1485,7 +1493,7 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\sm\\controller\\branch\\HnnxBankBranchController.java",
-                      "sha256":  "6DD43159B276061209301146E3719B65F41BA541C1668314742118F9895B9324"
+                      "sha256":  "4971EEAFE26DBBB5D44730638B30B72DD3BA0B6F6C2B59F5A9E583CCBB897D75"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\sm\\controller\\branch\\HnnxBankBranchQueryController.java",
@@ -1501,7 +1509,7 @@
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\sm\\controller\\branch\\vo\\BranchImportValidateResp.java",
-                      "sha256":  "0920B90190907C3E0F9F9170B00412444C1F82EBDA0CA0951BD968CBA3BA7526"
+                      "sha256":  "512B6E92D69056A1D31029BD56456FB7FB5E5A2B434677E25EE4A59947EDD4FD"
                   },
                   {
                       "path":  "banks\\ext-hnnxbank\\hnnxbank-biz-as\\src\\main\\java\\com\\hundsun\\bemp\\hnnxbank\\biz\\sm\\controller\\branch\\vo\\BranchImportVo.java",

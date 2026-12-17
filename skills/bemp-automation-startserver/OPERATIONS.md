@@ -43,15 +43,17 @@
 ### 使用方式
 
 ```powershell
-# 仅执行前置检查，不启动服务
-.\start-bemp-env.ps1 -Service served -PreCheck
+# 仅执行前置检查，不启动服务（独立脚本；start-bemp-env.ps1 无 -PreCheck 参数）
+.\precheck-services.ps1
 
-# 启动前自动执行前置检查（默认行为）
-.\start-bemp-env.ps1 -Service served -QuickStart -ExternalTerminal -WaitForDeps
+# 前置检查 FAIL=0 后启动；默认即外部 PowerShell 窗口
+.\start-bemp-env.ps1 -Service served -QuickStart -WaitForDeps
 
-# 跳过前置检查强制启动（不推荐）
-.\start-bemp-env.ps1 -Service served -QuickStart -ExternalTerminal -ForceStart
+# Agent 无人值守/自动重启：走 WMI detached 通道
+.\start-bemp.ps1 -Service served -ForceRestart
 ```
+
+> `start-bemp-env.ps1` 不存在 `-ForceStart` 参数，也不会自动执行 `precheck-services.ps1`；不得用“跳过前置检查”的方式绕过 `FAIL>0`。
 
 ### 配置化设计
 

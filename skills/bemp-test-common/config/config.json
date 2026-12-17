@@ -94,6 +94,17 @@
     "snapshot_fields": ["anchor_source", "query_sql_or_config_key", "queried_value", "query_date"],
     "usage": "用例预期值（字典行数/参数值/码值）不直接写死数值，先实查锚点并在文件头登记快照；口径变更时以快照差异定位受影响用例（配合 bemp-testcase-generator 的 caliber_change 清单逐条修订）"
   },
+  "requirementBaselineFlow": {
+    "_comment": "基准文档驱动全面测试/回归/缺陷修复验证流程配置（复盘沉淀）：阶段、判断逻辑、证据与交付收口参数统一维护在引用文件，SKILL.md 只引用键路径",
+    "config": "config/requirement-baseline-flow.json",
+    "usage": "load_config.py --file config/requirement-baseline-flow.json --get testFlow.phases"
+  },
+  "retrospective": {
+    "_comment": "流程复盘与失败点/模式库（W/P 条目）统一入口",
+    "file": "../_shared/test-workflow-retrospective.md",
+    "workflowConfig": "../_shared/workflow-config.json"
+  },
+
   "qualityGates": {
     "caseReview": {
       "passCondition": "严重=0 且 主要=0",

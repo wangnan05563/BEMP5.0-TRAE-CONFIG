@@ -1,7 +1,8 @@
 {
   "_comment": "BEMP 测试用例索引 - test-cases ↔ scripts 双向映射。用于追踪覆盖率、定位关联脚本。由 bemp-test-common 统一管理，bemp-testcase-generator 和 bemp-webapp-testing 共享。注意：file 和 scripts 中的路径均相对于技能根（skills）目录，如 'bemp-test-common/test-cases/common/login.md' 实际路径为 '<skills 目录>/bemp-test-common/test-cases/common/login.md'。",
   "index_version": "2.0",
-  "generated": "2026-11-12",
+  "generated": "2026-12-15",
+  "last_updated": "2026-12-17",
   "scripts_index": {
     "bemp-webapp-testing/scripts/run_test.py": {
       "description": "通用测试运行器，配置驱动执行所有 bank_config.pages 中的页面测试",
@@ -402,34 +403,83 @@
       "version": "v1.3-20260902"
     },
     {
+      "id": "TC-CMRG-001~098",
+      "file": "bemp-test-common/test-cases/bm/cust/cust-merge-logic-ac15.md",
+      "subsystem": "bm",
+      "feature": "客户号合并逻辑优化 AC-01~AC-15 全量回归集（v2.3 独立评审修复稿；严重0/主要0后可进入执行，数据与环境前置另计）",
+      "priority": "P0",
+      "case_count": 98,
+      "priority_counts": {"P0": 50, "P1": 47, "P2": 1},
+      "execution_scope": "CURRENT_EXECUTION_SET",
+      "local_executable_count": 76,
+      "local_with_signoff_or_data_blocked_count": 19,
+      "external_or_core_blocked_count": 3,
+      "new_case_ids": ["TC-CMRG-088", "TC-CMRG-089", "TC-CMRG-090", "TC-CMRG-091", "TC-CMRG-092", "TC-CMRG-093", "TC-CMRG-094", "TC-CMRG-095", "TC-CMRG-096", "TC-CMRG-097", "TC-CMRG-098"],
+      "previous_increment_ids": ["TC-CMRG-085", "TC-CMRG-086", "TC-CMRG-087"],
+      "design_assumption_cases": ["TC-CMRG-010", "TC-CMRG-011", "TC-CMRG-033", "TC-CMRG-052", "TC-CMRG-066", "TC-CMRG-069", "TC-CMRG-074", "TC-CMRG-078", "TC-CMRG-079", "TC-CMRG-084", "TC-CMRG-085", "TC-CMRG-086", "TC-CMRG-087", "TC-CMRG-097"],
+      "confirmed_calibers": ["Q02_EXCLUDE_MERGED_SELF/SOC_NULL_FAIL_CLOSE/THIRD_ACTIVE_COUNT (2026-12-17 test-lead review; no dual expectation)"],
+      "signoff_blocked": ["Q01_Q03_MERGE_STAT_AND_FIELD_SEMANTICS", "IMPACT_UPDATE_AFFECTED_COUNT", "ORG_DATA_SCOPE", "Q08_LEGAL_NO_VS_SOC_CODE", "Q18_4002_NON_MERGE_SCOPE", "AUDIT_ROW_COUNT/REVERSE_AUDIT_SCOPE", "REQFLOW_PAIR_BINDING", "FILE_FIRST_REALTIME_POLICY", "CROSS_CHANNEL_DUP_SCOPE", "Q1_RECEIPT_LAYER_AND_SAME_CUSTNO_REJECTION_CONTRACT", "LEDGER_OPER_TM_DATE_SOURCE_IF_WORKDAY_DIFFERS", "R7_PRODUCTION_SCOPE", "PRD_FINAL_VERSION_FINGERPRINT_REVIEW"],
+      "release_acceptance_blocked": ["TC-CMRG-023", "TC-CMRG-028", "TC-CMRG-030", "TC-CMRG-058", "TC-CMRG-083", "TC-CMRG-098"],
+      "external_dependencies": ["真实IBM MQ 11.1.198.138:33300/33399", "R7生产改号范围与漂移签认", "Q20 ECIF/MQ基线", "Q3 MERGE_STAT字典", "Q11真实文件传输/调度", "Q18 4002范围", "R5/Q1回执", "Q12保留期", "老数据脚本及业务确认/备份/核对档案", "TK020145核心POBM040103与安全触发"],
+      "data_file": "bemp-test-common/test-data/cust-merge-logic-ac15-data.md",
+      "data_readiness": "NOT_VERIFIED_THIS_ROUND_NO_DB_ACCESS; G32-G41_REQUIRED",
+      "scripts": [
+        "../../aotutests-playwright/reports/hnnxbank/2026-12/custmerge-rerun4-20261217/scripts/v2_lock_test.py",
+        "../../aotutests-playwright/reports/hnnxbank/2026-12/custmerge-rerun4-20261217/scripts/v3_v4_q10_test.py",
+        "../../aotutests-playwright/reports/hnnxbank/2026-12/custmerge-rerun4-20261217/scripts/v5_regression_test.py",
+        "../../aotutests-playwright/reports/hnnxbank/2026-12/custmerge-rerun3-20261216/scripts/file_job_runner.py",
+        "../../aotutests-playwright/reports/hnnxbank/2026-12/custmerge-rerun3-20261216/scripts/BatchSyncHarness.java",
+        "../../aotutests-playwright/scripts/T08879BatchProbe.java",
+        "../../aotutests-playwright/reports/hnnxbank/2026-12/custmerge-rerun2-20261216/scripts/rr2_http_runner.py"
+      ],
+      "script_mapping_note": "以上为历史轮次可复用脚本/探针，不是统一自动化执行器；运行前必须改为新隔离变量、核对路径与制品，禁止重放历史成功pair或执行历史清理。证据级别分R-HTTP-DB/C-STUB/S-STATIC/H-SUREFIRE/E-BLOCKED。",
+      "unit_test_assets": [
+        {"class": "HnnxCustMergeFlowTest", "historical_surefire": "10/0/0/0 @2026-12-17 00:54:49", "case_ids": ["TC-CMRG-006", "TC-CMRG-009", "TC-CMRG-063", "TC-CMRG-068", "TC-CMRG-085", "TC-CMRG-086", "TC-CMRG-088", "TC-CMRG-089", "TC-CMRG-090"], "mapping_note": "按10个实际测试方法保守映射；008失败重试、010新flow pair幂等、020完整短路不得仅凭该类判覆盖"},
+        {"class": "HnnxCustMergeRecordDateTest", "historical_surefire": "3/0/0/0 @2026-12-17 00:54:48", "case_ids": ["TC-CMRG-061"], "mapping_note": "不覆盖091在线台账详情"},
+        {"class": "HnnxCustMergeAuditUtilTest", "historical_surefire": "3/0/0/0 @2026-12-17 00:54:49", "case_ids": ["TC-CMRG-073", "TC-CMRG-074", "TC-CMRG-090"]},
+        {"class": "HnnxbankCustCorpSyncLockAndQ10Test", "historical_surefire": "11/0/0/0 @2026-12-17 00:54:48", "case_ids": ["TC-CMRG-094", "TC-CMRG-095"], "mapping_note": "实时/记录命中不查任务历史不等于050两类SQL异常故障注入"},
+        {"class": "HnnxCustCorpChainTest", "historical_surefire": "7/0/0/0 @2026-12-17 00:54:48", "case_ids": ["TC-CMRG-049", "TC-CMRG-050", "TC-CMRG-063", "TC-CMRG-064", "TC-CMRG-065", "TC-CMRG-066", "TC-CMRG-067", "TC-CMRG-068"]},
+        {"class": "HnnxbankCustAcctServiceImplTest", "historical_surefire": "2/0/0/0 @2026-12-17 00:54:48", "case_ids": [], "mapping_note": "仅开户机构保留/空值兜底；不得作为038/039/093/096报备、排序、批量或空custNo覆盖证据"},
+        {"class": "HnnxbankCustCorpServiceImplTest", "historical_surefire": "3/0/0/0 @2026-12-17 00:54:48", "case_ids": [], "mapping_note": "仅既有反洗钱/空名称与SOC分支；不得作为046～048合并拦截或080正常同步通过证据"}
+      ],
+      "prd_baseline_check": "2026-12-17 read-only: docs/prd/合并客户号开发资料/票据系统客户号合并逻辑优化-PRD-最终版.md length=137311 bytes, lines=1410, mtime=2026-12-16 17:48:26, contains AC-01~AC-15; differs from CMF1216 §3.1 136919 bytes. Not empty now; no restore/write performed; workspace is not a Git repository so Git history unavailable.",
+      "description": "v2.3独立评审修复：保持98条，P0=50/P1=47/P2=1；修复006格式与同号分层、012/088并发判定、013 Q8兜底、025/080 R4在途票据双向回归、028零报文证据、048/080 Q10健康前置、068失效无指针、074 OPER_TM日期来源、089 checkOnly不落记录、095精确恢复与授权、096空号基线；数据方案同步34列、G41、成功pair复用边界。016~018按已确认Q02唯一断言。本轮仅评审与测试资产修改，未运行Maven、未启动服务、未操作DB、未执行真实合并；历史PASS不结转，外部未闭环不得判PASS。"
+    },
+    {
       "id": "TC-ECIFMRG-001",
       "file": "bemp-test-common/test-cases/adapter/ecif/ecif-customer-merge.md",
       "subsystem": "adapter",
-      "feature": "ECIF广播机构客户合并 (PICE070701)",
+      "feature": "[HISTORICAL_ONLY] ECIF广播机构客户合并 (PICE070701)，由TC-CMRG-081~083承接",
       "priority": "P0",
-      "case_count": 11,
+      "case_count": 0,
+      "historical_case_count": 11,
+      "execution_scope": "EXCLUDED_FROM_CURRENT_RUN",
+      "replaced_by": "TC-CMRG-081~083",
       "scripts": [],
-      "description": "ECIF机构客户合并XML报文解析(fromMessage)/响应组装(toMessage)/服务码映射，11条用例含P0:4 P1:7；Java单元测试：PICE070701MessageConverterTest"
+      "description": "历史11条（旧统计P0:4 P1:7）保留追溯，不纳入本轮执行计数。TC-ECIFMRG-009原产品归并/名称回刷预期已作废；现行只改NO/CUST_ID、名称证件地址不变、M失效指向R、审计快照台账齐全。服务码以当前ECIF.04020060.01/0402006/PICE070701为准，Q20真实XML-MQ未闭环不得由等价链路冒充。"
     },
     {
       "id": "TC-ECIFMRG-011",
       "file": "aotutests-devtools/ecif-cust-merge-sign-check.md",
       "subsystem": "adapter",
-      "feature": "客户号合并前企业信息报备状态校验",
+      "feature": "[DEPRECATED 已废弃，由TC-CUSTACCT-010~022/032/033替代] ECIF合并前报备拦截旧资产",
       "priority": "P0",
-      "case_count": 12,
+      "case_count": 0,
       "scripts": [],
-      "description": "合并/修改客户号前报备状态校验：已报备+客户号变更→拒绝(3)、已报备+客户号不变→允许(1)、报备中/未报备→允许(1)、无签约记录→允许(1)、客户不存在→允许(1)、边界(2)、联动(2)、接口(2)、安全(1)；Java单元测试：HnnxEcif4001ServiceImplTest"
+      "description": "DEPRECATED/REPLACED_BY=custAcct-sign-check.md#TC-CUSTACCT-010~022,032,033。旧正文仅历史保留、不得执行或统计。最终口径：ECIF4001合并本身不做账号报备拦截；collCustAcct/queryAndCollCustAcct/collCustAcctByAcctNo按最新CPES_SIGN_STATUS=1/2且syncCustNo≠有效TM_CUST_ACCT.CUST_NO拦截，同号/未报备/新增放行，查询失败fail-close"
     },
     {
       "id": "TC-CUSTACCT-010",
       "file": "bemp-test-common/test-cases/bm/cust/custAcct-sign-check.md",
       "subsystem": "bm",
-      "feature": "企业账号同步报备状态校验",
+      "feature": "[HISTORICAL_ONLY] 企业账号同步报备状态校验草稿，由TC-CMRG-034~045/072承接",
       "priority": "P0",
-      "case_count": 12,
+      "case_count": 0,
+      "historical_case_count": 15,
+      "execution_scope": "EXCLUDED_FROM_CURRENT_RUN",
+      "replaced_by": "TC-CMRG-034~045,TC-CMRG-072",
       "scripts": [],
-      "description": "同步保存时报备状态校验：已报备+客户号不一致→拦截(1)、已报备+客户号一致→允许(1)、未报备→允许(1)、报备中→允许(1)、多账号部分拦截(1)、空列表(1)、空客户号(1)、空账号编号(1)、多签约记录(1)、ECIF合并豁免(1)、单笔同步入口(1)、个性化路径(1)、法人编号为空(1)；P0:4 P1:6 P2:2"
+      "description": "历史15条（P0:4 P1:9 P2:2）保留追溯，不纳入本轮执行计数。旧CUST001等占位号禁止直接执行；按cust-merge-logic-ac15-data.md G14~G18准备隔离数据并核实真实表列。现行口径：最新CREATE_TIME DESC,ID DESC首条状态1/2且syncCustNo≠有效TM_CUST_ACCT.CUST_NO拦截；同号/未报备/无签约/新增放行；两类查询异常fail-close；三入口与日终逐条continue。"
     },
     {
       "id": "TC-BRANCH-030",

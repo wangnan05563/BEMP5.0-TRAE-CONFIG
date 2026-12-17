@@ -46,17 +46,118 @@ $loc = if ($locExists) { Get-Content $locPath -Raw -Encoding UTF8 | ConvertFrom-
 # environmentDefaults 缓存：与 start-bemp-env.ps1 共用 _shared/env-config.json 这一份真值。
 # 若只读进程环境变量，批量通道会残留 ${ENV:...} 字面量（很多 BANK_*/REDIS_* 只写在
 # environmentDefaults 里），随后被当作路径传给 Test-Path/WMI，报出与真实原因无关的错误。
+function Remove-InlineJsonComments {
+    param([Parameter(Mandatory = $true)][string]$Text)
+    # 字符级扫描：只在引号外剥离 // 注释，前一个字符是 ':' 时跳过（保护 http:// 等 URL 协议）
+    $sb = New-Object System.Text.StringBuilder
+    $inQuote = $false; $prevChar = [char]0; $i = 0
+    while ($i -lt $Text.Length) {
+        $c = $Text[$i]
+        if (-not $inQuote -and $c -eq '/' -and ($i + 1) -lt $Text.Length -and $Text[$i + 1] -eq '/') {
+            if ($prevChar -eq ':') {
+                [void]$sb.Append($c); $prevChar = $c; $i++
+                [void]$sb.Append('/'); $prevChar = '/'; $i++
+                continue
+            }
+            while ($i -lt $Text.Length -and $Text[$i] -ne "`n") { $i++ }
+            continue
+        }
+        if ($c -eq '"' -and $prevChar -ne '\') { $inQuote = -not $inQuote }
+        [void]$sb.Append($c); $prevChar = $c; $i++
+    }
+    return $sb.ToString()
+}
+
+function Get-BraceCountOutsideQuotes {
+    param([Parameter(Mandatory = $true)][string]$Line)
+    $open = 0; $close = 0; $inQuote = $false; $prevChar = [char]0
+    for ($i = 0; $i -lt $Line.Length; $i++) {
+        $c = $Line[$i]
+        if (-not $inQuote) {
+            if ($c -eq '{') { $open++ }
+            elseif ($c -eq '}') { $close++ }
+        }
+        if ($c -eq '"' -and $prevChar -ne '\') { $inQuote = -not $inQuote }
+        $prevChar = $c
+    }
+    return [PSCustomObject]@{ Open = $open; Close = $close }
+}
+
+function Remove-DuplicateKeysKeepLast {
+    <#
+    .SYNOPSIS
+        与 _shared/Resolve-EnvConfig.ps1 中的同名函数保持一致：
+        清洗 JSON 同一对象内的重复 key，保留最后一次出现。
+    #>
+    param([Parameter(Mandatory = $true)][string]$JsonText)
+
+    $lines = @($JsonText -split "`r?`n")
+    $depthTable = @(@{})
+    $deleteSet  = @{}
+
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i]
+        if ($line -match '^\s*"([^"]+)"\s*:') {
+            $key = $Matches[1]
+            $cur = $depthTable[$depthTable.Count - 1]
+            if ($cur.ContainsKey($key)) {
+                $deleteSet[[int]$cur[$key]] = $true
+            }
+            $cur[$key] = $i
+        }
+        $info = Get-BraceCountOutsideQuotes $line
+        for ($c = 0; $c -lt $info.Close; $c++) {
+            if ($depthTable.Count -gt 1) { $depthTable = $depthTable[0..($depthTable.Count - 2)] }
+        }
+        for ($o = 0; $o -lt $info.Open; $o++) {
+            $depthTable += @{}
+        }
+    }
+
+    $kept = @()
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if (-not $deleteSet.ContainsKey($i)) { $kept += $lines[$i] }
+    }
+    return ($kept -join "`n")
+}
+
 $script:EnvDefaultsCache = $null
 function Get-EnvDefault($name) {
     if ($null -eq $script:EnvDefaultsCache) {
         $script:EnvDefaultsCache = @{}
         $sharedCfg = Join-Path $scriptRoot '..\..\_shared\env-config.json'
         if (Test-Path $sharedCfg) {
-            $j = Get-Content $sharedCfg -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($j.environmentDefaults) {
-                foreach ($p in $j.environmentDefaults.PSObject.Properties) {
-                    if (-not $p.Name.StartsWith('_')) { $script:EnvDefaultsCache[$p.Name] = [string]$p.Value }
+            $jsonRaw = Get-Content $sharedCfg -Raw -Encoding UTF8
+            $json = [regex]::Replace($jsonRaw, '(?m)^\s*//.*$', '')
+            $json = Remove-InlineJsonComments $json
+            try {
+                $j = $json | ConvertFrom-Json
+                if ($j.environmentDefaults) {
+                    foreach ($p in $j.environmentDefaults.PSObject.Properties) {
+                        if (-not $p.Name.StartsWith('_')) { $script:EnvDefaultsCache[$p.Name] = [string]$p.Value }
+                    }
                 }
+            } catch [ArgumentException] {
+                # 重复键降级：用 Remove-DuplicateKeysKeepLast 清洗后重试（后值覆盖前值）
+                Write-Warning "Get-EnvDefault 检测到重复键，启用降级解析（后值覆盖前值）"
+                try {
+                    $jDedup = (Remove-DuplicateKeysKeepLast $json) | ConvertFrom-Json
+                    if ($jDedup.environmentDefaults) {
+                        foreach ($p in $jDedup.environmentDefaults.PSObject.Properties) {
+                            if (-not $p.Name.StartsWith('_')) { $script:EnvDefaultsCache[$p.Name] = [string]$p.Value }
+                        }
+                    }
+                } catch {
+                    $msg = $_.Exception.Message; $errLine = -1
+                    if ($msg -match 'line\s+(\d+)' -or $msg -match 'LineNumber=(\d+)') { $errLine = [int]$Matches[1] }
+                    Write-Warning "Get-EnvDefault 降级解析也失败: $msg"
+                    if ($errLine -gt 0) { Write-Warning "  -> error near line $errLine of cleaned JSON (source: $sharedCfg)" }
+                }
+            } catch {
+                $msg = $_.Exception.Message; $errLine = -1
+                if ($msg -match 'line\s+(\d+)' -or $msg -match 'LineNumber=(\d+)') { $errLine = [int]$Matches[1] }
+                Write-Warning "Failed to parse env-config.json for environmentDefaults fallback: $msg"
+                if ($errLine -gt 0) { Write-Warning "  -> error near line $errLine of cleaned JSON (source: $sharedCfg)" }
             }
         }
     }
@@ -163,6 +264,16 @@ function Merge-Obj($base, $override) {
         return $out
     }
     return $override
+}
+
+# ---- 显式注入 BANK_CODE ----
+# 仅作用于当前 PowerShell 进程，确保 ${ENV:BANK_CODE} 占位符能被正确解析。
+# env-config.json 的 environmentDefaults 也配置了 BANK_CODE='hnnxbank'，
+# 这里作为硬编码兜底——进程级注入优先级高于文件 fallback。
+# 只在用户未显式设置时才注入，避免覆盖用户自定义值。
+if (-not [Environment]::GetEnvironmentVariable('BANK_CODE')) {
+    $env:BANK_CODE = 'hnnxbank'
+    Write-Host "注入 `$env:BANK_CODE = 'hnnxbank'（进程级兜底，原环境变量未设置）"
 }
 
 # defaultProfile 本身也是占位符（${ENV:BANK_CODE}）：不解析会拿字面量当 profile 名，

@@ -1,5 +1,7 @@
 # 测试用例 - ECIF广播机构客户合并 (PICE070701)
 
+> **2026-12-15 现行状态：HISTORICAL_ONLY / 不纳入本轮执行计数。** 本轮唯一执行集为 `bemp-test-common/test-cases/bm/cust/cust-merge-logic-ac15.md` 的 TC-CMRG-001～084；转换器现行断言见 TC-CMRG-081，JSON/HTTP 等价链见 TC-CMRG-082，真实 XML→Adapter→MQ 全链路见 TC-CMRG-083（Q20 未关闭时外部 BLOCKED）。以下 11 条保留历史设计与单元测试追溯，服务码以当前源码 `ECIF.04020060.01`、`0402006`、`PICE070701` 为准，旧 `EBBS.0402006.01` 不得直接作为现行断言。
+
 ## 模块信息
 
 | 字段 | 内容 |
@@ -399,7 +401,9 @@ transaction
 
 ## P1 集成测试
 
-### TC-ECIFMRG-009：端到端客户合并流程-集成测试
+### TC-ECIFMRG-009：端到端客户合并流程-集成测试【旧预期已作废，仅历史保留】
+
+> **口径变更（2026-12-15）**：原第 7 步“原客户号数据已合并到合并后客户号”若指产品页面归并或名称回刷，已失效。现行预期必须是“保留号 `{R}`、被合并号 `{M}` 方向正确；仅 NO/CUST_ID 字段变化，名称/证件/地址不变；M `ACTIVE_FLAG='0' AND MERGE_CUST_NO={R}`；写 ECF_M_CUST_MERGE_RECORD、主键快照和 CustMergeLog；已报备不重报”。真实 XML/MQ 未闭环时只能执行 TC-CMRG-081/082，不得把等价链路结果写成 TC-ECIFMRG-009 全链路 PASS。
 
 | 字段 | 内容 |
 |------|------|
