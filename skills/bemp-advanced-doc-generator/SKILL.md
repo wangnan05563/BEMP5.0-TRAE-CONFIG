@@ -230,6 +230,10 @@ node scripts/cli.js -t excel-custom --excel-doc-type test-case-custom --md-files
 - **产物先行再回写**：若报告生成与 MTask 回写并行，任务结果只能在报告文件实际存在、非空且上述校验通过后写“已生成”；回写前先 get 保留原文，回写后回读 status/verified，verified 必须与真实验证证据一致。
 - **台账后变即失效重验**：报告完成后如台账再次变更，必须重新生成或复验报告，重新核对 ID、统计和任务状态，禁止只更新台账而保留旧报告。
 - **md→docx**：用 python-docx 转换并校验标题数/表格数/中文显示正常；源路径、目标路径、校验项由调用参数传入。
+- **版本化不覆盖历史报告**：新版本 md/docx 按 `closeout.versionedOutputRule` 与 `config/report-versioning.json → versionRules`（`preserveHistory` / `noOverwritePrevious` / `fileNamingPattern`）另存新版本号文件，禁止覆盖或就地重写历史版本；版本增量追加写入版本历史与修订记录（`historyIncrementRule`）。
+- **修复验证类报告必含修复前后对比**：命中 `config/report-versioning.json → fixVerificationReport`（`required=true`）时，报告须按 `closeout.fixBeforeAfterSection` 及 `fixVerificationReport.requiredSections` 成节呈现 `artifact_before` / `artifact_after` / `deployment_fingerprint` / `defect_behavior_before_after` / `regression_scope_results` / `ledger_status_changes` / `remaining_open_items`，字段口径引用配置不在此复述；缺项按 `onMissing` 阻断交付，补齐后出新版本。
+- **报告写入的证据要素**：修复前后制品 SHA/大小/mtime 与进程 PID/启动时间/新鲜度核验（`deploymentFreshness` 口径）、二轮独立复核结论（`independentUiReview`）、未闭环外部阻塞及其回归条件，须写入报告正文与证据索引，不得以口头结论代替。
+- **五处统计一致与同版本台账**：交付前按 `config/report-versioning.json → consistencyFiveWay` 逐源核对（判定以 `closeout.consistencyRule` 为准，实时口径取 `closeout.statisticsSource`）；同版本约束见 `closeout.sameVersionRequired`。本条与上文"统计以实时查询为准 / 报告与台账同版本"配套执行，不再重复展开。
 
 ## 适用与不适用场景
 

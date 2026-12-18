@@ -1,6 +1,6 @@
 ---
 name: bemp-webapp-testing
-version: "2.4.0"
+version: "2.5.0"
 description: "基于 Playwright 实现 BEMP 票据系统的 Web 端自动化测试，覆盖：服务健康检查、登录态管理、页面功能验证、个性化路径校验、控制台错误检测、组件交互测试。通过配置驱动支持多银行环境无缝切换。接收 bemp-testcase-generator 编写的测试用例并执行验证，是 BEMP 测试流程中'用例执行'环节的唯一执行技能。共享资源（用例文档、参考指南、用例索引）由 bemp-test-common 统一管理。通过 Python 脚本（scripts/run_test.py、scripts/test_accept_bank_credit.py）驱动 Playwright 执行测试，支持 --bank 参数切换银行环境。Playwright 与 Chrome DevTools 均无法覆盖的系统对话框、外设、跨应用核验等桌面级场景，按技能内置的 references/computer-use-guide.md 执行 L3 桌面兜底（平台无关，接入参数由 config/computer-use.json 配置）。"
 whenToUse: "开发完成后需要验证功能、修复 bug 后需要回归测试、bemp-testcase-generator 编写完测试用例后需要执行验证、首轮测试时调用、执行页面冒烟测试、执行承兑行额度 E2E 测试、Playwright/Chrome DevTools 均无法处理的桌面级测试场景"
 triggers:
@@ -161,12 +161,14 @@ bank-specific (bemp-testcase-generator/config/test-cases/{bank_id}/*.yaml)
 
 ### 0a 服务健康检查
 
-| 服务 | 默认端口 | 配置来源 |
+| 服务 | 端口配置键（`config/health-check.json`，不写死真值） | 解析占位 |
 |:---|:---|:---|
-| SpringBoot | 8010 | `config/health-check.json` services.springboot.port |
-| Frontend | 8091 | `config/health-check.json` services.frontend.port |
-| Redis | 6379 | `config/health-check.json` services.redis.port |
-| ZooKeeper | 2181 | `config/health-check.json` services.zookeeper.port |
+| SpringBoot | `services.springboot.port` | `${ENV:BEMP_BACKEND_PORT}` |
+| Frontend | `services.frontend.port` | `${ENV:BEMP_FRONTEND_PORT}` |
+| Redis | `services.redis.port` | `${ENV:BEMP_REDIS_PORT}` |
+| ZooKeeper | `services.zookeeper.port` | `${ENV:BEMP_ZK_PORT}` |
+
+> 端口真值一律经 `load_config.py --file config/health-check.json --get services.<svc>.port` 解析，本文件不写死端口。
 
 端口未监听时由脚本自动等待（SpringBoot/Frontend 最长600s/轮询30s，Redis/ZK 60s/10s，可按 `bank_overrides.{bank_id}` 覆盖）；超时报"服务启动超时"，不继续执行，返回 BLOCKED。
 
@@ -245,7 +247,7 @@ aotutests-playwright/
 | 0b 数据一致性校验 | LEGAL_NO 一致性，不一致自动修复 | Oracle MCP 执行 checkSql |
 | 0c 数据就绪度预检 | 数据未就绪用例标注SKIP，不阻塞 | `config/data-readiness-check.json` |
 | 1 代码预检 | 前端代码必检项（@on-click/@views/Col:）⚠️ 多银行时确认 glob 匹配当前 `active_bank` | `run_test.py` 内置，或手动 Select-String |
-| 2 环境预检 | 确认后端(8010)、前端(8091)、Redis、ZK | `python scripts/health_check.py` |
+| 2 环境预检 | 确认后端、前端、Redis、ZK 端口就绪（端口取 `config/health-check.json` services.*.port） | `python scripts/health_check.py` |
 | 3 测试数据 | Oracle MCP 查询/补充测试数据 | 详见 `bemp-test-common/references/test-data-management.md` |
 | 4 登录 | LoginManager 自动处理（storage_state 复用） | `python scripts/login_manager.py --pre-login` |
 | 5 导航 | Vue 懒加载路由须菜单点击注册，URL 回退 | `references/bemp-component-guide.md` |
@@ -518,6 +520,24 @@ Chrome DevTools MCP 仍无法处理（问题位于操作系统对话框或桌面
 - **异常/缺失分支可恢复构造**：需要构造"任务未执行/失败、记录缺失、数据异常"等运行态分支时按五步执行——快照（原值/ID）→ 变更 → 验证（断言并留证）→ 恢复 → 回读确认一致；恢复放 finally 路径，中断/失败也要恢复；仅限测试环境隔离数据，禁止删除历史（键：`checks[type=runtime-state-mutation-restore-protocol]`）。
 - **锁等待/拒绝分支探针**：自然并发未稳定命中锁分支时，按应用实际锁 key 规则（从代码/框架实现或运行时 Redis 观察获取，禁止猜测硬编码）预置同 key 锁再调用业务验证提示/零写入/日志，验证后清理并回读 Redis 无残留；自然并发"无脏写"证据不可省略（键：`checks[type=lock-branch-probe]`）。
 - **证据与收口**：PASS 必须附可复核证据（HTTP 原文 / DB 前后快照 / 日志 / 截图 / 单测输出），仅静态推断或历史复用不得判本轮 PASS；未测量写 null 不写 0；BLOCKED 带回归条件；收口时统计以实时查询为准并核对 results/报告/任务系统一致（键：`checks[type=evidence-closeout-check]`）。
+- **可观测义务抽取**：按 `requirement-baseline-flow.json → observableObligationExtraction` 抽取记录/告警/日志/提示/审计字段类可观测义务，逐条映射到用例断言；仅验证主行为（成功/拒绝/幂等）不等于覆盖告警、日志、提示文案与审计字段；抽取缺口按 `gapRegister` 登记并在既有用例补断言，不重排已有编号。
+- **数据基线漂移**：UI/列表计数断言与同一查询时点 DB 同条件计数对齐（键：`checks[type=data-baseline-same-condition-check]`）；跨轮新增测试数据导致的计数变化不作为缺陷，禁止沿用历史总数当期望值；本轮隔离夹具/审计记录/输出按 `evidenceAndIsolation.preserveFixturesRule` 保留（规则源：`evidenceAndIsolation.dataBaselineDriftRule`）。
+- **执行通道语义差异**：涉及审计操作人/机构/时间等字段时，先登记执行通道（带会话 HTTP / 无会话 MQ/ESB / 直接调用）与差异说明（键：`checks[type=test-channel-semantics-record]`）；按 `fixVerification.verificationPatterns.channelSemantics`，会话回填值与兜底值/NULL 的差异记为通道前提与待联调项，不直接判代码缺陷，需定性前先切换同语义通道复测。
+- **运行制品定位**：按 `runtimeArtifactLocator` 从进程命令行/工作目录/classpath 定位实际加载制品与部署路径，记录 pid/start_time/java/classpath/artifact 路径+mtime+sha（键：`checks[type=runtime-artifact-location-check]`）；失配即阻断执行并走启动门禁通道，禁止按常见部署目录猜测。
+
+## 修复后回归（fix-reverify，配置驱动）
+
+配置源：`bemp-test-common/config/requirement-baseline-flow.json → fixVerification`（本文件只引用键路径，不重复参数）；运行态检查项落点见 `config/data-readiness-check.json`。取参：`python "..\_shared\load_config.py" --file "..\bemp-test-common\config\requirement-baseline-flow.json" --get fixVerification.<key>`。
+
+- **角色分离**：修复与验证不得同角色（`fixVerification.independentVerifier`）；修复方部署完成后由独立验证方执行 V 系列，并按 `closeout.fixBeforeAfterSection` 记录修复前后对照。
+- **V1~V5 用例**：按 `fixVerification.cases` 逐项执行——V1 部署新鲜度/制品指纹/健康检查/日志无致命错；V2 原缺陷触发场景直接复现验证；V3 正常场景与相邻边界（不误伤/不误拦）；V4 既有核心链路与历史缺陷回归抽检；V5 缺陷状态/结果文件/任务系统回写与状态复核；证据按 `fixVerification.requiredEvidence` 采集。
+- **影响面映射**：按修复点所属方法/类别匹配 `fixVerification.regressionImpactGroups[].changePattern`，映射出的 `caseGroups` 必须全部纳入回归；未命中任何组时按 `regressionMappingRule` 扩大抽检并在验证报告写明映射依据。
+- **并发/时序缺陷**：按 `fixVerification.verificationPatterns.concurrentOrTimingDefect` 执行多轮（`rounds`）自然并发复现 + 受控探针补证（探针规则取自代码或运行时状态，不猜测硬编码）；探针对象与临时预置数据在 finally 清理并回读残留为 0，记录成功/拒绝/异常计数与 DB 终态。
+- **异常回执断言**：按 `fixVerification.verificationPatterns.exceptionWrapping` 断言异常路径的回执与日志包装，业务回执/失败原因不得透传原始 SQL/ORA/StackTrace。
+- **唯一标识生成**：按 `fixVerification.verificationPatterns.uniqueIdGeneration`，时间戳型批次号/主键/流水号须带随机后缀或序列，并以同毫秒并发/同操作人场景验证唯一性。
+- **可观测义务复验**：修复新增的日志/告警/记录/提示义务按 `fixVerification.verificationPatterns.observableObligations` 与 `observableObligationExtraction` 的映射断言独立取证，并附无误报对照（不应触发告警/日志的场景确认无误报）。
+- **临时状态恢复**：修复验证中的临时构造状态按 `fixVerification.restoreCheck` 与 `runtime-state-mutation-restore-protocol` 在 finally 恢复并回读一致（任务历史/营业日/锁 key/临时触发器）。
+- **部署新鲜度**：修复部署后先核验三重新鲜度（`deploymentFreshness.rule`：source_mtime < artifact_mtime < process_start_time）并按 `runtimeArtifactLocator` 定位实际加载制品；未通过不得进入 V2。
 
 ## 适用与不适用场景
 

@@ -832,6 +832,7 @@ function Build-SpringBootCommand {
     $warFile      = $SvcConfig.warFile
     $mainClass    = $SvcConfig.mainClass
     $jvmOptions   = $SvcConfig.jvmOptions
+    $extraJvmOptions = $SvcConfig.extraJvmOptions
     $javaHome     = $GlobalPaths.javaHome
     $mavenPath    = $GlobalPaths.mavenPath
     $mavenCommand = $SvcConfig.mavenCommand
@@ -890,6 +891,10 @@ function Build-SpringBootCommand {
 
     $allArgs = @()
     $allArgs += $jvmOptions.Split(' ')
+    # 需求私有 -D 参数由调用方经环境变量/本地覆盖注入，空串时不追加（与 start-bemp.ps1 行为对齐）
+    if ($extraJvmOptions -and -not [string]::IsNullOrWhiteSpace([string]$extraJvmOptions)) {
+        $allArgs += ([string]$extraJvmOptions).Trim() -split '\s+'
+    }
     $allArgs += @("-Dfile.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8", "-Dsun.stderr.encoding=UTF-8")
     $allArgs += @("-cp", "$cpClasses;$cpLib", $mainClass)
 

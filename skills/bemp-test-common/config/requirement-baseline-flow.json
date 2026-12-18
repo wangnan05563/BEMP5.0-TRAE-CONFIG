@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "基准文档驱动的全面测试 / 回归 / 缺陷修复验证流程配置（复盘沉淀，通用模板）",
-  "version": "1.1.0",
+  "description": "基准文档驱动的全面测试 / 回归 / 缺陷修复验证流程配置（复盘沉淀，通用模板）；v1.2.0 增量：runtimeArtifactLocator（运行制品定位）、observableObligationExtraction（可观测义务抽取）、independentUiReview（二轮UI独立复核）、fixVerification.regressionImpactGroups（修复影响面矩阵）、closeout.versionedOutputRule/fixBeforeAfterSection（版本化修复前后对比）",
+  "version": "1.2.0",
   "usage": "测试、开发、交付技能通过 _shared/load_config.py --file <本文件> --get <key> 读取流程与判断参数；需求名、轮次、号段、目录、环境值由调用方传入或从 _shared/env-config.json 解析，禁止在技能正文硬编码",
   "configLoading": {
     "loader": "_shared/load_config.py",
@@ -85,6 +85,50 @@
     }
   },
 
+  "observableObligationExtraction": {
+    "enabled": true,
+    "description": "基准文档审计阶段抽取可观测义务（记录/告警/日志/提示/审计字段类要求），逐条映射到用例断言，避免只验证主行为而漏测可观测要求",
+    "obligationTypes": [
+      {
+        "type": "business_record",
+        "label": "业务记录落库/留痕",
+        "keywords": ["记录", "登记", "留痕", "落表", "流水", "明细", "历史记录", "快照", "台账"],
+        "assertionHint": "以库内行数/字段值/前后快照差异断言，不以文字描述替代"
+      },
+      {
+        "type": "alert",
+        "label": "告警/预警",
+        "keywords": ["告警", "预警", "提醒", "通知", "告警信息", "alarm", "alert"],
+        "assertionHint": "先定位告警通道与可复核落点再断言；仅验证业务拒绝不等于覆盖告警义务"
+      },
+      {
+        "type": "log",
+        "label": "日志输出",
+        "keywords": ["日志", "log", "ERROR", "WARN", "打印", "记录日志", "输出日志"],
+        "assertionHint": "以日志文件关键字检索与时间窗匹配断言，记录日志路径与命中行号"
+      },
+      {
+        "type": "message",
+        "label": "提示文案/返回消息",
+        "keywords": ["提示", "文案", "提示语", "提示信息", "回执", "返回消息", "message", "msg"],
+        "assertionHint": "以接口响应原文或页面渲染文本断言；区分业务提示与原始异常透传"
+      },
+      {
+        "type": "audit_field",
+        "label": "审计字段",
+        "keywords": ["审计", "操作人", "操作时间", "更新时间", "创建人", "修改人", "audit", "operator", "updated_by"],
+        "assertionHint": "以 DB 字段回读断言；无会话通道的兜底值/NULL 差异按通道语义登记，不直接判缺陷"
+      }
+    ],
+    "mappingRule": "基准审计时逐条抽取可观测义务，每条必须映射至少一条用例断言；发现缺口时登记缺口，并在既有用例上补充断言或并入既有用例，不重排已有用例编号",
+    "assertionRule": "每条可观测义务的断言必须落到可复核证据（HTTP 原文/DB 前后快照/日志检索/页面截图）；仅验证主行为（成功/拦截/幂等）不等于覆盖告警、日志、提示文案和审计字段",
+    "gapRegister": {
+      "requiredFields": ["obligation", "source_ref", "mapped_case", "assertion", "status"],
+      "statusValues": ["covered", "supplemented", "gap_open"]
+    },
+    "output": "baseline-snapshot.json 的 observable-obligations 清单 + 缺口逐条登记到 decision-register 或独立 obligation-gap.md"
+  },
+
   "testFlow": {
     "order": [
       "baseline_audit",
@@ -94,6 +138,7 @@
       "incremental_verify",
       "core_regression",
       "open_item_retest",
+      "independent_ui_review",
       "defect_register",
       "fix_verify",
       "closeout_report"
@@ -186,6 +231,23 @@
         ],
         "gates": "BLOCKED 必须带回归条件（P6）；不得把未执行项统计进 PASS",
         "outputs": ["open-items.md", "blocked-evidence"]
+      },
+      {
+        "id": "independent_ui_review",
+        "name": "二轮 UI 独立复核",
+        "ownerSkills": ["bemp-chrome-devtools-test"],
+        "steps": [
+          "在新会话/新浏览器上下文执行，独立复核首轮 UI 查询/详情/权限类断言（execution.freshContext）",
+          "默认只读查询/详情/权限类复核，避免写操作污染首轮隔离数据（execution.avoidWriteOperations）",
+          "逐项对照首轮 results.json/台账断言与证据，输出首轮↔二轮一致性对照（execution.compareAgainst）",
+          "UI 计数/列表断言与同一查询时点 DB 同条件计数对齐（evidenceAndIsolation.dataBaselineDriftRule）",
+          "偏差项先归因（会话/缓存/数据时点/环境指纹），确认属代码缺陷才进入缺陷登记（execution.attributionRule）"
+        ],
+        "gates": "复核项逐项有结论（通过/偏差/阻塞）；偏差带证据与归因；存在未复核项或归因未清时不得进入 defect_register 收口",
+        "outputs": [
+          "{evidenceRoot}/two-round-{round}/（截图、控制台/网络证据、复核记录）",
+          "{evidenceRoot}/two-round-{round}/ui-review-summary.md（首轮↔二轮对照、偏差与归因）"
+        ]
       },
       {
         "id": "defect_register",
@@ -440,7 +502,9 @@
         "临时变更须记录原值与恢复 SQL，恢复后回读一致"
       ]
     },
-    "harnessRule": "脚本参数从 _shared/env-config.json 解析；数据库连接目标需校验 schema（防误连）；跨轮脚本可复用但需复制到本轮目录并记录来源"
+    "harnessRule": "脚本参数从 _shared/env-config.json 解析；数据库连接目标需校验 schema（防误连）；跨轮脚本可复用但需复制到本轮目录并记录来源",
+    "dataBaselineDriftRule": "UI/列表总数类断言必须与同一查询时点的 DB 同条件计数对齐；跨轮新增测试数据导致的计数变化不作为缺陷，禁止沿用历史总数当期望值；对齐差异登记到结果文件并在报告中注明时点",
+    "preserveFixturesRule": "本轮构造/新增的隔离数据、审计记录与输出文件作为证据保留，不清理；清理仅限临时变更（按 decisionRules.temp_mutation_restore 恢复并回读）"
   },
 
   "deploymentFreshness": {
@@ -455,6 +519,59 @@
     "onMismatch": "按 bemp-automation-startserver 门禁通道重新部署/重启并复检；未通过前本轮测试结论无效"
   },
 
+  "runtimeArtifactLocator": {
+    "description": "以运行进程为主证定位实际加载的制品，禁止按常见部署目录猜测；进程指纹与制品指纹一并记录",
+    "resolutionOrder": [
+      "process_command_line",
+      "process_working_dir",
+      "classpath_jars",
+      "deploy_dir_candidates"
+    ],
+    "processQuery": {
+      "windows": "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Select-Object ProcessId,CreationDate,ExecutablePath,CommandLine | Format-List",
+      "linux": "ps -eo pid,lstart,args | grep -i '[j]ava'",
+      "note": "只读命令模板，不含主机名/盘符/服务名等环境真值；目标主机与端口由 _shared/env-config.json 或调用方参数提供"
+    },
+    "recordFields": [
+      "pid",
+      "start_time",
+      "java_executable",
+      "working_dir",
+      "classpath_entries",
+      "artifact_path",
+      "artifact_sha256",
+      "artifact_mtime",
+      "jvm_private_args"
+    ],
+    "jvmArgPreservation": {
+      "enabled": true,
+      "source": "process_command_line",
+      "whitelistPatterns": ["^-D.*$", "^-X(mx|ms|ss|mn).*$", "^-Dfile\\.encoding=.*$"],
+      "unconfiguredArgsRule": "重启前从现进程命令行提取未纳入正式配置的私有参数并原样保留，重启后回读进程命令行核对；正式脚本无法携带时按启动通道降级例外记录（原因/完整命令/私有参数清单/新PID/日志路径/新鲜度核验）",
+      "readbackRequired": true
+    },
+    "mismatchAction": "进程命令行/工作目录/classpath 与预期部署路径不一致 → 以进程实际加载路径为准重算 artifact_mtime 与 SHA-256 并判定是否旧制品；新鲜度倒挂则走启动门禁通道重启后复检，禁止按常见目录结论放行",
+    "output": "environment.json 的 runtimeArtifact 字段 + fingerprint-evidence（进程命令行原文、制品 SHA-256/大小/mtime、私有参数保留核对）"
+  },
+
+  "independentUiReview": {
+    "enabled": true,
+    "trigger": "首轮功能测试完成并产出证据与台账后、缺陷登记之前触发；缺陷修复部署后需回归 UI 时同样触发",
+    "ownerSkills": ["bemp-chrome-devtools-test"],
+    "execution": {
+      "freshContext": "新开干净会话/新浏览器上下文，不复用首轮页面状态、缓存或登录会话残留",
+      "avoidWriteOperations": "默认只读查询/详情/权限类复核，避免写操作污染首轮隔离数据；确需写入时使用独立号段并按临时变更协议恢复",
+      "compareAgainst": "逐项对照首轮 results.json/台账断言与证据，输出首轮↔二轮一致性对照",
+      "attributionRule": "二轮与首轮结论不一致时先归因（会话/缓存/数据时点/环境指纹），归因未清不得改写首轮结论；确认属代码缺陷才进入缺陷登记",
+      "dataDriftRule": "UI 计数/列表断言与同一查询时点 DB 同条件计数对齐；跨轮新增测试数据导致的总数变化不作为缺陷，按 evidenceAndIsolation.dataBaselineDriftRule 登记"
+    },
+    "outputs": [
+      "{evidenceRoot}/two-round-{round}/（截图、控制台/网络证据、复核记录）",
+      "{evidenceRoot}/two-round-{round}/ui-review-summary.md（首轮↔二轮对照、偏差与归因）"
+    ],
+    "gate": "复核项逐项有结论（通过/偏差/阻塞）；偏差带证据与归因；控制台错误按归因规则判定归属，不把其他页或公共组件异常记入目标项"
+  },
+
   "fixVerification": {
     "cases": [
       {"id": "V1_baseline", "requirement": "部署新鲜度/制品指纹/健康检查/日志无致命错"},
@@ -465,7 +582,43 @@
     ],
     "requiredEvidence": ["http_raw", "db_before_after", "server_log", "test_output", "artifact_fingerprint"],
     "independentVerifier": true,
-    "restoreCheck": "临时构造的状态必须回读确认已恢复（如任务历史/营业日/锁 key/临时触发器）"
+    "restoreCheck": "临时构造的状态必须回读确认已恢复（如任务历史/营业日/锁 key/临时触发器）",
+    "regressionImpactGroups": [
+      {
+        "changePattern": ["批次", "批次号", "批量", "并发", "锁", "幂等", "重复提交", "主键", "流水号"],
+        "caseGroups": ["并发/批次用例组", "幂等/重复执行用例组", "DB 前后快照用例组"],
+        "note": "批次号/主键生成规则变更时全组回归，不得只测原缺陷用例"
+      },
+      {
+        "changePattern": ["同步", "账号", "客户", "拦截", "校验", "合并", "去重"],
+        "caseGroups": ["同步拦截用例组", "主链路成功用例组", "相邻边界用例组"]
+      },
+      {
+        "changePattern": ["告警", "预警", "冲突", "日志", "ERROR", "提示", "回执", "文案"],
+        "caseGroups": ["告警/冲突用例组", "日志关键字用例组", "提示文案/回执用例组"]
+      },
+      {
+        "changePattern": ["审计", "操作人", "记录表", "台账", "留痕", "历史表"],
+        "caseGroups": ["审计字段用例组", "记录落库/台账用例组"]
+      },
+      {
+        "changePattern": ["检查项", "校验项", "规则", "快照", "复测", "未闭环"],
+        "caseGroups": ["检查项/校验项用例组", "快照/回读用例组", "未闭环复测用例组"]
+      }
+    ],
+    "regressionMappingRule": "按修复点所属方法/类别在 regressionImpactGroups 中匹配 changePattern，映射出的用例组必须全部纳入回归执行；未命中任何组时按 fixVerification.cases V4 扩大抽检并在验证报告写明映射依据",
+    "verificationPatterns": {
+      "concurrentOrTimingDefect": {
+        "rounds": 3,
+        "naturalConcurrency": "每轮独立隔离数据做自然并发复现，记录成功/拒绝/异常计数与 DB 终态",
+        "controlledProbe": "自然并发未稳定命中时按 lock-branch-probe 使用受控触发器/探针补证，探针规则从代码或运行时状态取得，不猜测硬编码",
+        "cleanup": "探针对象与临时预置数据在 finally 清理并回读残留为 0，清理后复核终态"
+      },
+      "exceptionWrapping": "业务回执与失败原因字段不得透传原始数据库/框架异常（ORA/SQL/StackTrace）；断言范围包含异常路径的返回消息与日志包装",
+      "uniqueIdGeneration": "时间戳型批次号/主键/流水号必须带随机后缀或序列，避免同毫秒同操作人冲突；以同毫秒并发或同操作人场景验证唯一性",
+      "channelSemantics": "相近测试通道语义差异（带会话调试 HTTP vs 无会话 MQ/ESB 等）必须在部署指纹或通道前提中登记；会话回填的审计操作人字段与兜底值/NULL 的差异记为通道前提与待联调项，不直接判代码缺陷",
+      "observableObligations": "修复后按 observableObligationExtraction 的映射断言复验告警/日志/提示/审计字段，不只复验主行为"
+    }
   },
 
   "closeout": {
@@ -490,7 +643,20 @@
     "taskReadbackFields": ["status", "verified"],
     "ledgerChangedAfterReport": "必须重新生成或复验报告，再次校验ID与统计，并重新核对任务回写",
     "staleStatementSweepRequired": true,
-    "snapshotAndReviewIdempotencyRequired": true
+    "snapshotAndReviewIdempotencyRequired": true,
+    "versionedOutputRule": "报告与台账按版本号/轮次入文件名输出，不覆盖历史版本；每轮交付保留上一版可追溯，版本增量写入修订记录",
+    "fixBeforeAfterSection": {
+      "required": true,
+      "fields": [
+        "artifact_before",
+        "artifact_after",
+        "defect_behavior_before",
+        "defect_behavior_after",
+        "regression_scope",
+        "ledger_status_change",
+        "open_items"
+      ]
+    }
   },
 
   "applicability": {
@@ -498,14 +664,18 @@
       "存在明确 PRD/需求说明/设计文档的功能测试、验收测试、回归测试",
       "已有测试资产可复用、需要增量测试与未闭环项复测的场景",
       "测试发现缺陷后的修复-部署-验证闭环",
-      "多轮测试（round1/round2/...）需要证据留档与交付收口"
+      "多轮测试（round1/round2/...）需要证据留档与交付收口",
+      "多轮迭代的全面测试叠加缺陷修复部署回归，且运行主机进程/制品可追溯",
+      "可在本地构造隔离数据与受控探针（触发/预置锁/探针对象可清理回读）的测试环境"
     ],
     "avoidWhen": [
       "无任何基准文档的探索性测试（先补需求梳理）",
       "纯性能/压力测试（走 bemp-jmeter-test）",
       "纯安全测试（走安全工具/安全评审）",
       "纯代码静态审查（走代码评审技能）",
-      "生产环境变更与验收（本流程仅限测试环境，生产签认按变更流程）"
+      "生产环境变更与验收（本流程仅限测试环境，生产签认按变更流程）",
+      "无法获取运行主机/进程信息且禁止部署重启的环境（只能黑盒验证并须登记限制项）",
+      "真实外部链路验收（须专项联调，不由本流程替代）"
     ]
   }
 }

@@ -268,12 +268,14 @@ function Merge-Obj($base, $override) {
 
 # ---- 显式注入 BANK_CODE ----
 # 仅作用于当前 PowerShell 进程，确保 ${ENV:BANK_CODE} 占位符能被正确解析。
-# env-config.json 的 environmentDefaults 也配置了 BANK_CODE='hnnxbank'，
-# 这里作为硬编码兜底——进程级注入优先级高于文件 fallback。
-# 只在用户未显式设置时才注入，避免覆盖用户自定义值。
+# 兜底真值统一来自 _shared/env-config.json 的 environmentDefaults.BANK_CODE（唯一配置入口），
+# 脚本不写死银行名；只在用户未显式设置环境变量且默认值非空时注入，避免覆盖用户自定义值。
 if (-not [Environment]::GetEnvironmentVariable('BANK_CODE')) {
-    $env:BANK_CODE = 'hnnxbank'
-    Write-Host "注入 `$env:BANK_CODE = 'hnnxbank'（进程级兜底，原环境变量未设置）"
+    $bankCodeDefault = Get-EnvDefault 'BANK_CODE'
+    if (-not [string]::IsNullOrWhiteSpace($bankCodeDefault)) {
+        $env:BANK_CODE = $bankCodeDefault
+        Write-Host "注入 `$env:BANK_CODE = '$bankCodeDefault'（来自 _shared/env-config.json environmentDefaults，原环境变量未设置）"
+    }
 }
 
 # defaultProfile 本身也是占位符（${ENV:BANK_CODE}）：不解析会拿字面量当 profile 名，
@@ -581,6 +583,12 @@ foreach ($n in $ordered) {
             $work = Join-Path $G.banksProjectPath ($module + '\target\' + $warDir)
             $jvm = @()
             if ($sb.jvmOptions) { $jvm += ($sb.jvmOptions -split '\s+') }
+            # 需求私有 -D 参数由调用方经环境变量/本地覆盖注入，配置为空串时不追加，
+            # 避免 split 产生空参数破坏 java 命令行
+            if ($sb.extraJvmOptions) {
+                $extra = ([string]$sb.extraJvmOptions).Trim()
+                if ($extra) { $jvm += ($extra -split '\s+') }
+            }
             $jvm += @('-Dfile.encoding=UTF-8','-Dsun.stdout.encoding=UTF-8','-Dsun.stderr.encoding=UTF-8')
             $jvm += @('-cp', 'WEB-INF\classes;WEB-INF\lib\*', $sb.mainClass)
             $body = (Quote-Arg $javaExe) + ' ' + (($jvm | ForEach-Object { Quote-Arg $_ }) -join ' ')

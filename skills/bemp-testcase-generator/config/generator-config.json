@@ -86,7 +86,38 @@
       "required": true,
       "fields": ["decision_code", "status", "req_acceptance"],
       "rule": "用例存在待签认裁量项时在用例头标注 code/status；本地实现通过仅记 local PASS，requirement_acceptance 不得写 PASS"
-    }
+    },
+    "data_baseline_drift_ref": "evidenceAndIsolation.dataBaselineDriftRule",
+    "regression_impact_groups_ref": "fixVerification.regressionImpactGroups",
+    "regression_mapping_rule_ref": "fixVerification.regressionMappingRule",
+    "count_assertion_rule": "计数/总数类断言写'与同一查询时点同条件 DB 计数对齐'，不写死历史总数或跨轮口径"
+  },
+  "observable_obligation_ref": {
+    "_comment": "复盘沉淀：基准审计按中央配置抽取可观测义务（业务记录/告警/日志/提示文案/回执/审计字段），每条义务至少映射一条用例断言；关键词清单、映射规则与缺口字段唯一来源为中央配置，本块仅引用键路径不重复定义",
+    "source": "bemp-test-common/config/requirement-baseline-flow.json",
+    "extraction_key": "observableObligationExtraction",
+    "obligation_types_ref": "observableObligationExtraction.obligationTypes",
+    "mapping_rule_ref": "observableObligationExtraction.mappingRule",
+    "assertion_rule_ref": "observableObligationExtraction.assertionRule",
+    "gap_register_ref": "observableObligationExtraction.gapRegister",
+    "output_ref": "observableObligationExtraction.output",
+    "numbering_rule": "缺口优先在既有用例补充断言或并入既有用例，不重排已有用例编号",
+    "coverage_check_item_ref": "config/test-data-check.json#checkItems[id=observable-obligation-coverage]"
+  },
+  "channel_semantics": {
+    "_comment": "复盘沉淀：用例步骤/预期须标注执行通道前提；通道语义差异登记为通道前提/待联调项，不写成代码缺陷结论；通道语义规则唯一来源为中央配置",
+    "source": "bemp-test-common/config/requirement-baseline-flow.json",
+    "channel_rule_ref": "fixVerification.verificationPatterns.channelSemantics",
+    "ui_review_rule_ref": "independentUiReview.execution",
+    "annotation_fields": ["execution_channel", "session_state", "channel_precondition"],
+    "difference_rule": "带会话调试HTTP与无会话MQ/ESB等通道的审计字段回填/兜底值/NULL差异记为通道前提与待联调项，不直接判代码缺陷"
+  },
+  "data_isolation_ref": {
+    "_comment": "数据隔离：号段/客户号/流水等隔离值由调用方参数或本轮数据方案传入，技能正文与配置不硬编码具体值",
+    "source": "bemp-test-common/config/requirement-baseline-flow.json",
+    "isolation_key": "evidenceAndIsolation.dataIsolation",
+    "drift_rule_ref": "evidenceAndIsolation.dataBaselineDriftRule",
+    "input_rule": "隔离号段/客户号/流水由调用方参数或本轮测试数据方案（test-data/{topic}-test-data.md）传入，禁止在技能内写死"
   },
   "case_id_prefixes": {
     "COMMON": "通用/登录",

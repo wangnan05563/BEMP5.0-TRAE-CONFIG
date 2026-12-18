@@ -37,6 +37,7 @@ node    "..\_shared\load-config.js"  --file "<本技能配置路径>"  --get <a.
 | 弹窗/菜单交互 | [pitfalls/dialog](references/pitfalls/dialog.md) 陷阱2 | [advanced-workflows](references/advanced-workflows.md) §5 |
 | 状态流转验证 | [execution-checklist](references/execution-checklist.md) 阶段零+阶段六 | [advanced-workflows](references/advanced-workflows.md) §3 |
 | 缺陷回归验证 | [execution-checklist](references/execution-checklist.md) 快速模式 + 阶段九 + [regression-patterns](references/regression-patterns.md) | [pitfalls/env](references/pitfalls/env.md) 陷阱26/27 |
+| 二轮独立复核 | [independent-review](config/independent-review.json) + [requirement-baseline-flow#independentUiReview](../bemp-test-common/config/requirement-baseline-flow.json) | [output-standards](references/output-standards.md) |
 | API直接验证 | [advanced-workflows](references/advanced-workflows.md) §10 + [config](config/bemptest-config.json) api_validation | [pitfalls/env](references/pitfalls/env.md) 陷阱16 |
 | 批量用例执行 | [advanced-workflows](references/advanced-workflows.md) §10.4 | [config](config/bemptest-config.json) response_codes |
 | 全量回归 | [execution-checklist](references/execution-checklist.md) 全部 | [全部 pitfalls 分片](references/pitfalls/) |
@@ -68,6 +69,41 @@ node    "..\_shared\load-config.js"  --file "<本技能配置路径>"  --get <a.
 1. **只验证不改码**（`no_code_change`）：只做验证与必要浏览器交互，不修改前端/后端/SQL 代码；发现缺陷只记录并分类，不在本技能内修复
 2. **修改必须可回滚**（`modification_rollback_required`）：验证必需的修改类操作（如测试数据修复 SQL、配置临时变更）执行前必须先产出还原 SQL 或还原步骤，验证完成后执行还原
 3. **阻塞不下线**（`blocked_continue_next`）：单条用例 BLOCKED 时记录原因后继续执行不依赖它的下一条，禁止整体停摆；仅当阻塞影响全部后续步骤（服务不可达/登录失败）才终止并输出报告
+
+## 二轮独立复核模式（配置驱动）
+
+二轮 UI 独立复核（`independent_ui_review`）的执行约束、归因规则、输出模板与门禁由 [config/independent-review.json](config/independent-review.json) 配置驱动；语义上游锚点为 [requirement-baseline-flow.json#independentUiReview](../bemp-test-common/config/requirement-baseline-flow.json)（`testFlow.phases[id=independent_ui_review]`），冲突时以流程配置为准。
+
+**适用触发**（`trigger.when`）：
+- 首轮功能测试完成并产出结果台账与证据后、缺陷登记之前
+- 缺陷修复部署后需回归 UI 时
+- 任务显式要求二轮独立复核 / 独立 UI 复核
+
+**配置引用方式**（先解析再取参，禁止拿占位符字面量当值）：
+```powershell
+python "..\_shared\load_config.py" --file "config\independent-review.json" --get execution.freshContext
+python "..\_shared\load_config.py" --file "config\independent-review.json" --get outputs.files.results.path
+python "..\_shared\load_config.py" --file "config\independent-review.json" --get gate.passConditions
+```
+
+**执行要点**（键路径对应配置）：
+1. 新会话/新浏览器上下文（`execution.freshContext`），不复用首轮页面状态、缓存或登录会话残留
+2. 默认只读查询/详情/权限类复核（`execution.avoidWriteOperations`）；确需写入按独立号段并在复核后恢复
+3. 逐项对照首轮 results.md 与 results.evidence 证据（`execution.compareAgainst`）
+4. 只读红线（`execution.readOnlyChecklist`）：不改首轮台账/证据/源码/数据，二轮产物只写 `outputs.baseDir`
+5. 偏差先归因（`execution.attributionRule`）：先采集控制台堆栈、网络请求原文、路由参数、操作时序；平台或其他页面已知问题只登记观察项，不判当前页缺陷；未查清保持待查，不改写首轮结论
+6. 计数类断言与同一查询时点 DB 同条件计数对齐，跨轮新增数据需解释（`execution.dataDriftRule`）
+7. 噪音来源引用 `knownNoise.sources`（bemp-webapp-testing 错误分类配置 + bemptest-config `error_filters`），不在本文件重复写死具体噪音列表
+
+**输出**（`outputs.files`，路径相对证据根目录）：
+| 产物 | 路径 | 说明 |
+|------|------|------|
+| 首轮↔二轮对照 | `two-round/results.md` | 对照表、偏差归因、观察项、待查项、数据对齐 |
+| 缺陷登记 | `two-round/defects.md` | 仅登记归因确认为当前页代码缺陷的项 |
+| 结构化汇总 | `two-round/checks-summary.json` | 复核项与数据对齐结构 |
+| 截图/证据 | `two-round/screenshots/` | 截图失败时按 evidence 配置降级文本证据 |
+
+**门禁**（`gate.passConditions`）：复核项逐项有结论；与首轮不一致必须解释；确定性新缺陷登记到 `two-round/defects.md`；不改首轮目录。不满足按 `gate.onFail` 回流补齐，不得带缺口收口。
 
 ## 任务接收预处理
 
@@ -111,8 +147,9 @@ bemp-chrome-devtools-test/
 ├── config/
 │   ├── bemptest-config.json          环境/账号/超时/选择器/输出路径
 │   ├── defect-classification-rules.json  缺陷自动分类规则（8类+修复推荐）
+│   ├── independent-review.json       二轮独立复核模式配置（执行约束/归因/输出模板/门禁）
 │   └── regression-scenarios/         回归场景配置（五段式骨架的全部参数来源，零硬编码）
-│       └── hnnxbank-aml-round6.json  W8 反洗钱回归场景示例（可复制改业务字段）
+│       └── <bank>-<topic>-round<N>.json  回归场景示例（可复制改业务字段）
 ├── references/
 │   ├── execution-checklist.md           分阶段检查清单（含快速模式）
 │   ├── pitfalls/                        已知陷阱分片（按场景拆分，按需加载）
@@ -437,6 +474,7 @@ click(登录) → wait_for_timeout(1000ms) → take_snapshot → 若出现"强�
 | 文件 | 用途 |
 |------|------|
 | [config/bemptest-config.json](config/bemptest-config.json) | 环境/账号/超时/选择器 |
+| [config/independent-review.json](config/independent-review.json) | 二轮独立复核模式配置（执行约束/归因/输出模板/门禁） |
 | [references/execution-checklist.md](references/execution-checklist.md) | 执行检查清单（含快速模式+数据准备） |
 | [references/pitfalls/](references/pitfalls/) | 已知陷阱分片：[login](references/pitfalls/login.md) / [navigation](references/pitfalls/navigation.md) / [dialog](references/pitfalls/dialog.md) / [datagrid](references/pitfalls/datagrid.md) / [env](references/pitfalls/env.md) |
 | [references/tool-mapping.md](references/tool-mapping.md) | CDP工具映射 + evaluate_script 片段库（代码 SSoT 唯一来源） |

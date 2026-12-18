@@ -1,0 +1,536 @@
+{
+  "_doc": "部署与换包标准流程配置（配置驱动、零业务硬编码）。定义「precheck → 定位运行制品与私有参数 → 备份旧制品 → 最小构建 → 复制并核对 SHA → 只停目标服务 → 正式启动通道 → 三重新鲜度核验 → 健康探测 → 致命日志扫描 → 最小冒烟 → 证据归档/回滚预案」的固定步骤与门禁。所有端口/路径/银行参数一律引用其它配置或 ${ENV:...} 占位符，本文件不落业务真值。",
+  "_ref": "运行制品定位与新鲜度字段以 bemp-test-common/config/requirement-baseline-flow.json#runtimeArtifactLocator 与 #deploymentFreshness 为准；端口/服务/启动通道见 config/config.json；编译参数见 config/compile-options.json 与 config/compile-deploy.json；健康检查见 config/health-check.json；环境真值见 _shared/env-config.json。",
+  "description": "BEMP 开发环境部署/换包/重启标准流程配置：每一步含 id/name/required/inputs/outputs/gate，未通过 gate 不得进入下一步，不得以『端口已监听』替代新鲜度与冒烟证据。",
+  "version": "1.0.0",
+  "ref": {
+    "runtimeArtifactLocator": "bemp-test-common/config/requirement-baseline-flow.json#runtimeArtifactLocator",
+    "deploymentFreshness": "bemp-test-common/config/requirement-baseline-flow.json#deploymentFreshness",
+    "config": "config/config.json",
+    "envConfig": "_shared/env-config.json",
+    "compileOptions": "config/compile-options.json",
+    "compileDeploy": "config/compile-deploy.json",
+    "compileVerification": "config/compile-verification.json",
+    "preCompileCheck": "config/pre-compile-check.json",
+    "healthCheck": "config/health-check.json",
+    "precheckScript": "scripts/precheck-services.ps1",
+    "freshnessScript": "scripts/check-artifact-freshness.ps1",
+    "formalStartChannel": "scripts/start-bemp.ps1",
+    "manualStartChannel": "scripts/start-bemp-env.ps1"
+  },
+  "steps": [
+    {
+      "id": "precheck",
+      "name": "执行启动前置检查",
+      "required": true,
+      "action": "run-precheck",
+      "description": "运行 precheck-services.ps1 校验工具链/路径/端口/组件级 JAVA_HOME，失败即停不得进入后续步骤",
+      "inputs": [
+        "ref.precheckScript",
+        "ref.config",
+        "ref.envConfig"
+      ],
+      "outputs": [
+        "precheck.failCount",
+        "precheck.warnCount",
+        "precheck.failedItems",
+        "precheck.warnItems"
+      ],
+      "gate": "FAIL=0 才放行；FAIL>0 停止部署并输出失败项+修复建议；WARN 须登记到证据"
+    },
+    {
+      "id": "locate-runtime-artifact",
+      "name": "定位运行中服务的实际制品与私有 JVM 参数",
+      "required": true,
+      "action": "locate-runtime-artifact",
+      "description": "以运行进程为主证解析实际加载的制品路径与私有 JVM 参数，禁止按常见 deploy 目录猜测；解析顺序与字段严格引用 runtimeArtifactLocator",
+      "uses": "ref.runtimeArtifactLocator",
+      "inputs": [
+        "runtimeArtifactLocator.processQuery",
+        "runtimeArtifactLocator.resolutionOrder",
+        "ref.config#profiles.<active>.<service>.jvmOptions",
+        "ref.config#services.<service>.port"
+      ],
+      "outputs": [
+        "pre_state.pid",
+        "pre_state.start_time",
+        "pre_state.java_executable",
+        "pre_state.working_dir",
+        "pre_state.classpath_entries",
+        "pre_state.artifact_path",
+        "pre_state.artifact_sha256",
+        "pre_state.artifact_mtime",
+        "pre_state.listen_port",
+        "pre_state.command_line_raw",
+        "pre_state.jvm_private_args"
+      ],
+      "gate": "已拿到目标进程 PID、实际制品路径、监听端口与私有参数清单；进程命令行/工作目录/classpath 与预期部署路径不一致时以进程实际加载路径为准，未定位成功不得进入备份/复制"
+    },
+    {
+      "id": "backup-artifact",
+      "name": "备份旧制品",
+      "required": true,
+      "action": "backup-artifact",
+      "description": "复制当前运行制品到回滚备份路径并核对 SHA-256 与大小，记录备份清单供回滚使用",
+      "inputs": [
+        "pre_state.artifact_path",
+        "pre_state.artifact_sha256",
+        "pre_state.artifact_mtime"
+      ],
+      "outputs": [
+        "rollback.backup_path",
+        "rollback.backup_sha256",
+        "rollback.backup_size_bytes",
+        "rollback.backup_mtime"
+      ],
+      "gate": "备份文件存在且 SHA-256/大小与旧制品一致；备份失败不得覆盖旧制品"
+    },
+    {
+      "id": "minimal-build",
+      "name": "最小范围构建目标模块",
+      "required": true,
+      "action": "minimal-build",
+      "description": "按 git 变更集与 moduleMapping 仅编译变更模块、上游依赖(-am)与目标 deploy 模块，复用既有编译配置，不重复定义 Maven 路径",
+      "uses": "build",
+      "inputs": [
+        "pre-compile-check.checks.deployArtifactFreshness",
+        "compileOptions.defaults.modeSelection",
+        "compileOptions.moduleMapping",
+        "compileDeploy.modules"
+      ],
+      "outputs": [
+        "build.mode",
+        "build.modules",
+        "build.command",
+        "build.exit_code",
+        "build.artifact_path",
+        "build.artifact_sha256",
+        "build.artifact_size_bytes",
+        "build.artifact_mtime"
+      ],
+      "gate": "构建退出码=0 且目标 deploy 模块产物已刷新；javap 方法级验证（compile-verification.json）配置项启用时须通过；构建失败不进入复制/重启"
+    },
+    {
+      "id": "deploy-artifact",
+      "name": "复制制品并核对 SHA",
+      "required": true,
+      "action": "deploy-artifact",
+      "description": "将构建产物复制到运行进程实际加载的制品路径（来源为 locate-runtime-artifact），复制后核对大小与 SHA-256",
+      "inputs": [
+        "build.artifact_path",
+        "build.artifact_sha256",
+        "pre_state.artifact_path"
+      ],
+      "outputs": [
+        "copy_manifest.source_path",
+        "copy_manifest.source_sha256",
+        "copy_manifest.target_path",
+        "copy_manifest.target_sha256",
+        "copy_manifest.target_size_bytes",
+        "copy_manifest.target_mtime",
+        "copy_manifest.copied_at"
+      ],
+      "gate": "目标路径 SHA-256 与构建产物一致、大小相等；目标文件可被目标进程后续加载；核对失败不得重启"
+    },
+    {
+      "id": "restart-target-service",
+      "name": "只停目标服务并经正式通道启动",
+      "required": true,
+      "action": "restart-target-service",
+      "description": "停旧前确认进程归属与端口释放，仅停目标服务；按场景走正式启动通道（Agent 自动/部署后重启走 start-bemp.ps1，人工调试才用 start-bemp-env.ps1）；不得未评估即加 -ForceRestart",
+      "uses": "restart",
+      "inputs": [
+        "pre_state.pid",
+        "pre_state.listen_port",
+        "pre_state.jvm_private_args",
+        "restart.channel",
+        "ref.config#launch"
+      ],
+      "outputs": [
+        "process.new_pid",
+        "process.new_start_time",
+        "process.command_line_raw",
+        "process.working_dir",
+        "process.listen_port",
+        "process.jvm_private_args_readback",
+        "process.owner_verified",
+        "process.port_released",
+        "process.force_restart_evaluated",
+        "process.start_channel_used",
+        "process.degrade_record"
+      ],
+      "gate": "新进程存活且父进程/脱离模式符合 launch.launch_mode；新进程命令行回读的私有 JVM 参数与重启前一致；端口由新 PID 监听；未通过则按失败处理并考虑回滚"
+    },
+    {
+      "id": "freshness-verify",
+      "name": "执行三重新鲜度核验",
+      "required": true,
+      "action": "verify-freshness",
+      "description": "核验 source_mtime < artifact_mtime < process_start_time 及制品指纹，防止健康检查全绿但运行旧代码",
+      "uses": "freshness",
+      "inputs": [
+        "freshness.fields.source_mtime",
+        "freshness.fields.artifact_mtime",
+        "freshness.fields.process_start_time",
+        "freshness.fields.artifact_sha256"
+      ],
+      "outputs": [
+        "freshness.source_mtime",
+        "freshness.artifact_mtime",
+        "freshness.process_start_time",
+        "freshness.artifact_sha256",
+        "freshness.artifact_size_bytes",
+        "freshness.process_working_dir",
+        "freshness.private_args_readback",
+        "freshness.verdict"
+      ],
+      "gate": "source_mtime ≤ artifact_mtime 且 artifact_mtime < process_start_time，且进程实际加载制品 SHA 与部署目标一致；任一不成立判定旧代码风险并回退到重启步骤复检"
+    },
+    {
+      "id": "health-probe",
+      "name": "健康探测",
+      "required": true,
+      "action": "probe-health",
+      "description": "按 config.json 的 -Status 与 health-check.json 的端口/HTTP 规则确认目标服务 UP",
+      "uses": "healthAndSmoke.health",
+      "inputs": [
+        "ref.healthCheck",
+        "ref.config#services.<service>.healthCheck",
+        "ref.formalStartChannel"
+      ],
+      "outputs": [
+        "health.status_all_up",
+        "health.service_states",
+        "health.http_status",
+        "health.probed_at"
+      ],
+      "gate": "目标服务全部 UP 且 HTTP 状态码命中配置预期范围；非 UP 立即抓日志定位，不得继续冒烟"
+    },
+    {
+      "id": "fatal-log-scan",
+      "name": "启动日志致命关键字扫描",
+      "required": true,
+      "action": "scan-fatal-log",
+      "description": "扫描目标服务最新启动日志，核对无致命关键字（关键字来自 config.json launch.fatalLogKeywords 与 deploymentFreshness.log_fatal_scan）",
+      "inputs": [
+        "ref.config#launch.fatalLogKeywords",
+        "ref.config#launch.detached_log_dir",
+        "process.new_pid"
+      ],
+      "outputs": [
+        "fatal_scan.log_path",
+        "fatal_scan.scanned_at",
+        "fatal_scan.patterns",
+        "fatal_scan.hits",
+        "fatal_scan.verdict"
+      ],
+      "gate": "致命关键字命中数=0；命中即判定启动失败，保留日志并考虑回滚"
+    },
+    {
+      "id": "minimal-smoke",
+      "name": "最小只读冒烟",
+      "required": true,
+      "action": "run-minimal-smoke",
+      "description": "对本次变更关联的最小只读路径做一次冒烟（优先无副作用查询/详情或 operType=0 类只读操作），确认新代码行为生效；禁止写操作污染环境",
+      "uses": "healthAndSmoke.smoke",
+      "inputs": [
+        "healthAndSmoke.smoke.safetyRule",
+        "本次需求/用例中标注的只读最小路径"
+      ],
+      "outputs": [
+        "smoke.endpoint_or_path",
+        "smoke.method",
+        "smoke.operType",
+        "smoke.http_status",
+        "smoke.verdict",
+        "smoke.response_excerpt"
+      ],
+      "gate": "冒烟通过且不产生数据副作用；确需写入时必须使用隔离号段并在验证后恢复回读；冒烟失败不得声明部署完成"
+    },
+    {
+      "id": "archive-evidence",
+      "name": "归档证据与回滚预案",
+      "required": true,
+      "action": "archive-evidence",
+      "description": "按 evidence.outputFields 汇总本轮部署证据并写回调用方/交付记录；同时登记回滚预案（备份位置、恢复步骤、触发条件）",
+      "uses": "evidence",
+      "inputs": [
+        "precheck.*",
+        "pre_state.*",
+        "build.*",
+        "copy_manifest.*",
+        "process.*",
+        "freshness.*",
+        "health.*",
+        "fatal_scan.*",
+        "smoke.*",
+        "rollback.*"
+      ],
+      "outputs": [
+        "evidence.pre_state",
+        "evidence.build",
+        "evidence.artifact_sha256",
+        "evidence.copy_manifest",
+        "evidence.process",
+        "evidence.freshness",
+        "evidence.fatal_scan",
+        "evidence.smoke",
+        "rollback.plan"
+      ],
+      "gate": "八类证据字段齐全且指向真实文件/真实输出；降级执行须附降级记录字段；证据缺失不得作为完成交付"
+    }
+  ],
+
+  "privateJvmArgs": {
+    "_doc": "运行进程私有 JVM 参数保留机制：重启前从运行进程完整命令行提取未纳入正式配置的私有参数（如 -D 自定义参数），按白名单筛选并与 profile.jvmOptions 差集比对，重启后回读新进程命令行逐项核对；正式脚本无法携带时按启动通道降级例外记录",
+    "enabled": true,
+    "source": "process_command_line",
+    "ref": "bemp-test-common/config/requirement-baseline-flow.json#runtimeArtifactLocator.jvmArgPreservation",
+    "configSwitchRef": "config/config.json#launch.private_jvm_args",
+    "extraction": {
+      "processQueryRef": "bemp-test-common/config/requirement-baseline-flow.json#runtimeArtifactLocator.processQuery",
+      "method": "读取目标运行进程完整 CommandLine（Windows: Win32_Process.CommandLine；Linux: ps args），按命令行分词提取 JVM 选项",
+      "scopeRule": "仅取位于可执行文件与主类/-cp 值/程序参数之间的 JVM 选项，排除 -cp/-classpath 及其值、主类名与程序参数",
+      "configuredBaselineRef": "config/config.json#profiles.<active>.<service>.jvmOptions",
+      "diffRule": "候选参数减去已配置 jvmOptions 中的同项，差集即未配置化私有参数；比较时按参数键（= 前的部分）判定，值以运行进程为准原样保留",
+      "whitelistPatterns": [
+        "^-D.*$",
+        "^-X(mx|ms|mn|ss).*$",
+        "^-XX:[+-]?[A-Za-z0-9_.]+(=.*)?$"
+      ],
+      "excludePatterns": [
+        "^-cp$",
+        "^-classpath$",
+        "^-jar$"
+      ]
+    },
+    "preservation": {
+      "beforeRestart": "在 locate-runtime-artifact 步骤记录 pre_state.jvm_private_args（参数原文清单），写入证据",
+      "afterRestart": "重启后回读新进程 CommandLine，逐个核对清单中每个私有参数仍存在且值一致",
+      "readbackRequired": true,
+      "recordFields": [
+        "pid",
+        "command_line_raw",
+        "jvm_private_args_source",
+        "jvm_private_args_expected",
+        "jvm_private_args_readback",
+        "missing_args",
+        "verdict"
+      ],
+      "onMissing": "任一项缺失 → 视为重启后行为不等价，按降级/回滚处理并记录 missing_args"
+    },
+    "degradeWhenFormalScriptCannotCarry": {
+      "_doc": "正式启动脚本无法携带私有参数（未配置化的 -D 等）或执行失败时，允许受限 WMI/命令行降级，但必须留证",
+      "conditions": [
+        "正式脚本不支持目标部署形态（例如仅替换单个个性化 jar）",
+        "运行进程存在未配置化的私有 JVM 参数且临时无法纳入正式 profile/部署脚本",
+        "正式启动通道执行失败且无法在本次流程内修复"
+      ],
+      "requiredFields": [
+        "degradeReason",
+        "fullCommand",
+        "privateArgsList",
+        "newPid",
+        "logPath",
+        "artifactPath",
+        "artifactSha256",
+        "artifactSizeBytes",
+        "artifactMtime",
+        "processStartTime",
+        "freshnessVerdict"
+      ],
+      "forbiddenEvidence": "不得以『端口已监听』作为新代码已生效的证据；必须附进程命令行回读与三重新鲜度核验结果"
+    }
+  },
+
+  "build": {
+    "_doc": "最小构建配置：复用现有 compile/compile-deploy/compile-verification 配置，不在本文件重复定义 Maven 路径、模块清单或命令",
+    "compileOptionsRef": "config/compile-options.json",
+    "compileDeployRef": "config/compile-deploy.json",
+    "compileVerificationRef": "config/compile-verification.json",
+    "preCompileCheckRef": "config/pre-compile-check.json",
+    "mode": "incremental",
+    "modeSelectionRef": "config/compile-options.json#defaults.modeSelection",
+    "moduleMappingRef": "config/compile-options.json#moduleMapping",
+    "commandTemplateRef": "config/compile-options.json#defaults.modes.incremental.command",
+    "mavenExecutableRef": "config/compile-options.json#defaults.mavenExecutable",
+    "repoRootRef": "config/compile-options.json#defaults.repoRoot",
+    "deployModuleMappingRef": "config/compile-deploy.json#modules",
+    "scopeRule": "仅编译变更模块 + 上游依赖(-am) + 目标 deploy 模块；无 Java 变更走 skip；无法判定范围才回退 full；禁止默认全量 clean install",
+    "verify": {
+      "preCheckScriptRef": "scripts/pre-compile-check.ps1",
+      "artifactFreshnessScriptRef": "scripts/check-artifact-freshness.ps1",
+      "javapConfigRef": "config/compile-verification.json",
+      "verifyCompileScriptRef": "scripts/verify-compile.ps1"
+    },
+    "gate": "构建退出码=0；目标 deploy 产物 mtime 已刷新；启用的 javap 验证通过；否则不进入 deploy-artifact"
+  },
+
+  "restart": {
+    "_doc": "重启阶段配置：只停目标服务、先确认进程归属与端口释放、走正式启动通道、禁止未评估的 -ForceRestart",
+    "channel": {
+      "formal": "scripts/start-bemp.ps1",
+      "formalArgsTemplate": "-Service <service>",
+      "manualDebug": "scripts/start-bemp-env.ps1",
+      "selectionRule": "Agent 自动启动/代码部署后重启/无人值守统一走 start-bemp.ps1（WMI detached）；人工调试需独立窗口实时日志才用 start-bemp-env.ps1；仅临时当前终端诊断加 -InCurrentTerminal",
+      "forbiddenChannelRule": "禁止将 logs/、.tmp/ 或单次会话临时 WMI/CMD 脚本作为常规启动通道"
+    },
+    "scope": "target-service-only",
+    "ownershipCheckBeforeStop": {
+      "required": true,
+      "description": "停止旧进程前，按 runtimeArtifactLocator 的核验结果确认目标 PID 的命令行/工作目录/监听端口属于本次目标服务，避免误停其它服务或其它环境实例",
+      "recordFields": [
+        "pid",
+        "start_time",
+        "command_line",
+        "working_dir",
+        "listen_port"
+      ],
+      "gate": "归属确认通过才允许停止；不匹配则终止流程并记录冲突信息"
+    },
+    "portRelease": {
+      "required": true,
+      "description": "停止旧进程后确认目标端口已释放（或仅由待停进程监听），再启动新进程；端口监听本身不能证明新代码生效",
+      "waitTimeoutRef": "config/config.json#launch.healthCheckTimeoutSec"
+    },
+    "forceRestartPolicy": {
+      "defaultAllowed": false,
+      "rule": "禁止未评估的 -ForceRestart：其可能按 dependencies 拓扑连带重启依赖服务",
+      "evaluationRequiredBeforeUse": [
+        "重启前先执行 -Status 确认目标服务与依赖服务健康状态",
+        "评估连带重启依赖的影响面与可接受性并记录结论",
+        "仅在目标服务端口仍被旧进程占用且无法通过仅停目标服务释放时使用",
+        "使用后按完整流程重新执行健康探测、致命日志扫描与三重新鲜度核验"
+      ]
+    },
+    "afterStart": [
+      "-Status 确认目标服务 UP",
+      "HTTP 探活命中预期状态码",
+      "启动日志致命关键字扫描",
+      "私有 JVM 参数回读核对",
+      "三重新鲜度核验"
+    ]
+  },
+
+  "freshness": {
+    "_doc": "三重新鲜度核验：运行进程实际加载的制品必须晚于源码、早于进程启动；字段与 deploymentFreshness 对齐，路径以 runtimeArtifactLocator 解析结果为准",
+    "enabled": true,
+    "configRef": "config/config.json#launch.freshness_check",
+    "deploymentFreshnessRef": "bemp-test-common/config/requirement-baseline-flow.json#deploymentFreshness",
+    "chain": [
+      "source_mtime",
+      "artifact_mtime",
+      "process_start_time"
+    ],
+    "chainRule": "source_mtime < artifact_mtime < process_start_time",
+    "inequalities": [
+      "source_mtime ≤ artifact_mtime（产物不旧于最新源码）",
+      "artifact_mtime < process_start_time（进程启动晚于产物落盘，说明加载的是该产物）"
+    ],
+    "fields": {
+      "source_mtime": "本次变更源码最新修改时间，范围以 git 变更集为准，排除规则见 config/pre-compile-check.json#fileFilter.excludes",
+      "artifact_mtime": "运行进程实际加载制品的修改时间，路径取自 locate-runtime-artifact 结果，禁止按常见 deploy 目录猜测",
+      "process_start_time": "目标进程 CreationDate/start_time",
+      "artifact_sha256": "运行制品 SHA-256（与部署目标核对一致）",
+      "artifact_size_bytes": "运行制品字节大小",
+      "artifact_path": "运行进程实际加载的制品路径",
+      "process_working_dir": "目标进程工作目录",
+      "process_command_line_private_args": "回读的私有 JVM 参数清单"
+    },
+    "toleranceNote": "时间戳比较受文件系统粒度影响，可按 config/pre-compile-check.json#checks.deployArtifactFreshness.artifactProbe.timestampToleranceSeconds 容差处理，但 artifact < process_start 的硬约束不得用容差规避",
+    "toolRef": "scripts/check-artifact-freshness.ps1",
+    "onMismatch": "判定旧制品/旧代码风险 → 回到 restart-target-service 复检；未通过前不得声明部署完成，本轮测试结论无效"
+  },
+
+  "healthAndSmoke": {
+    "_doc": "健康探测与最小冒烟：健康检查引用 health-check.json 与 config.json，最小冒烟限定只读或无副作用路径",
+    "healthCheckRef": "config/health-check.json",
+    "healthCheckConfigRef": "config/config.json#services",
+    "health": {
+      "statusCommandRef": "scripts/start-bemp.ps1 -Status",
+      "portSourceRef": "config/health-check.json#services.<service>.port",
+      "httpProbeSourceRef": "config/config.json#services.<service>.healthCheck",
+      "expected": "目标服务全部 UP，HTTP 状态码命中配置的 expectedStatus 范围",
+      "gate": "非 UP 或 HTTP 不在预期范围 → 抓取最新启动日志定位，不继续冒烟"
+    },
+    "smoke": {
+      "minimal": true,
+      "safetyRule": "只读优先：仅调用无副作用查询/详情类接口或明确标注 operType=0 的只读操作；禁止写操作污染环境；确需写入时使用独立隔离号段并执行快照-变更-验证-恢复-回读",
+      "requestSource": "本次需求/测试用例标注的最小只读验证路径；配置中不硬编码具体 URL/客户号/业务数据",
+      "recordFields": [
+        "endpoint_or_path",
+        "method",
+        "operType",
+        "http_status",
+        "verdict",
+        "response_excerpt",
+        "executed_at"
+      ],
+      "gate": "冒烟通过且无数据副作用；失败不得声明部署完成"
+    }
+  },
+
+  "evidence": {
+    "_doc": "部署证据字段规范：八类字段齐备且可复核，供交付记录/测试环境指纹引用",
+    "outputFields": [
+      "pre_state",
+      "build",
+      "artifact_sha256",
+      "copy_manifest",
+      "process",
+      "freshness",
+      "fatal_scan",
+      "smoke"
+    ],
+    "fieldSpec": {
+      "pre_state": "部署前运行态：旧进程 PID/启动时间/命令行/工作目录/监听端口、实际制品路径/大小/mtime/SHA-256、私有 JVM 参数清单与 -Status 快照",
+      "build": "构建记录：模式(incremental/full/skip)、模块清单、命令、退出码、耗时、目标产物路径/mtime",
+      "artifact_sha256": "部署后运行制品指纹：path、size、mtime、sha256 及与构建产物一致性结论",
+      "copy_manifest": "复制清单：源路径、目标路径、源/目标 SHA-256、大小、复制时间",
+      "process": "新进程信息：new_pid、start_time、command_line_raw、working_dir、listen_port、父进程、启动通道、私有参数回读核对、是否降级及降级记录",
+      "freshness": "三重新鲜度：source_mtime、artifact_mtime、process_start_time、不等式判定与 verdict",
+      "fatal_scan": "启动日志扫描：log_path、patterns、hits、scanned_at、verdict",
+      "smoke": "最小冒烟：endpoint_or_path、method、operType、http_status、verdict、response_excerpt、executed_at"
+    },
+    "degradeRecordFields": [
+      "degradeReason",
+      "fullCommand",
+      "privateArgsList",
+      "newPid",
+      "logPath",
+      "artifactPath",
+      "artifactSha256",
+      "artifactSizeBytes",
+      "artifactMtime",
+      "processStartTime",
+      "freshnessVerdict"
+    ],
+    "archiveRule": "输出到调用方指定的本轮证据目录；未指定时随启动日志目录（config.json#launch.detached_log_dir 解析值）归档；禁止覆盖历史证据文件"
+  },
+
+  "rollback": {
+    "_doc": "回滚配置：部署前必须备份旧制品，失败或不适配时按恢复步骤回滚并重新核验",
+    "backup": {
+      "required": true,
+      "namingRule": "{artifactBaseName}.{yyyyMMdd-HHmmss}.{oldSha256前8位}.bak",
+      "locationRule": "默认与运行制品同目录（或同目录下的 backup 子目录）；调用方指定备份根目录时优先使用调用方路径",
+      "verifyAfterBackup": "备份文件 SHA-256 与大小均与备份前旧制品一致；不一致视为备份失败并终止部署",
+      "_doc": "命名规则不含业务真值；时间戳取备份执行时刻，sha 前缀取旧制品 SHA-256 前 8 位"
+    },
+    "triggerConditions": [
+      "三重新鲜度核验失败且复检不通过",
+      "健康探测失败且定位为本次变更引入",
+      "启动日志致命关键字命中",
+      "最小冒烟失败",
+      "私有 JVM 参数回读缺失且无法修正"
+    ],
+    "restoreSteps": [
+      "仅停止目标服务（不连带停止依赖服务），并确认端口释放",
+      "将备份文件复制回运行制品实际路径，核对恢复后 SHA-256 与大小等于旧制品",
+      "按正式启动通道启动目标服务（保留运行进程原有私有 JVM 参数）",
+      "执行健康探测、致命日志扫描与三重新鲜度核验",
+      "将回滚前后指纹、命令与结果写入证据，并通知调用方"
+    ],
+    "gate": "回滚后服务恢复至部署前可用状态且指纹与旧制品一致；回滚也失败时保留现场日志与制品并停止后续操作"
+  }
+}

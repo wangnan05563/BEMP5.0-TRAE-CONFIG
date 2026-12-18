@@ -64,6 +64,15 @@
       "requirement": "含生效/失效时间字段的数据必须以业务日期（BusiDateService 基准，获取方式按模块配置解析，禁止按自然日期假设）校验时效区间覆盖当前业务日后再落库",
       "fail_pattern": "生效起始晚于当前业务日导致时效过滤不命中（静态不命中假象）——数据在库但查询/校验全部过滤掉，误判为代码缺陷",
       "verify_method": "生效≤业务日期≤失效（失效为空=长期有效）；业务日期基准值与获取 SQL 出处已在数据文档留档"
+    },
+    {
+      "id": "observable-obligation-coverage",
+      "name": "可观测义务覆盖检查",
+      "severity": "major",
+      "trigger": "基准文档审计/用例编制完成后、提交评审前必须执行",
+      "requirement": "按 bemp-test-common/config/requirement-baseline-flow.json#observableObligationExtraction 抽取可观测义务（业务记录/告警/日志/提示文案/回执/审计字段），每条义务至少映射一条用例断言并落到可复核证据；无对应用例时登记缺口（obligation/source_ref/mapped_case/assertion/status），在既有用例补充断言或并入既有用例，不重排已有用例编号",
+      "fail_pattern": "只验证主行为（成功/拦截/幂等），未覆盖告警、日志、提示文案或审计字段；或缺口仅口头记录未登记到用例/缺口清单",
+      "verify_method": "可观测义务清单逐条存在 mapped_case 与可复核 assertion；缺口状态为 covered/supplemented/gap_open；补充/并入后既有用例编号未变"
     }
   ],
   "consistencyChecks": [

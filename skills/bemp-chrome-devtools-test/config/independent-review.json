@@ -1,0 +1,176 @@
+{
+  "_comment": "二轮独立复核模式配置（配置驱动，纯通用）：定义二轮 UI 独立复核（independent_ui_review）的执行约束、归因与数据漂移规则、噪音来源引用、输出模板与门禁。本文件不含任何具体业务/客户/账号/端口/日期/银行路径；页面、断言、环境参数由调用方任务与首轮台账提供。",
+  "description": "二轮 UI 独立复核模式配置：在新会话/新浏览器上下文中独立复核首轮 UI 查询/详情/权限类断言，输出首轮↔二轮一致性对照、偏差归因与确定性缺陷登记",
+  "version": "1.0.0",
+  "_pathBase": "path 字段相对本技能目录（.trae/skills/bemp-chrome-devtools-test）",
+  "ref": {
+    "_comment": "上游流程配置锚点；本配置字段语义与锚点 independentUiReview 保持一致，冲突时以流程配置为准",
+    "path": "../bemp-test-common/config/requirement-baseline-flow.json",
+    "anchor": "independentUiReview",
+    "phase": "testFlow.phases[id=independent_ui_review]",
+    "ownerSkills": ["bemp-chrome-devtools-test"],
+    "relatedKeys": [
+      "runtimeArtifactLocator",
+      "evidenceAndIsolation.dataBaselineDriftRule",
+      "fixVerification.regressionImpactGroups"
+    ]
+  },
+  "trigger": {
+    "when": [
+      "首轮功能测试完成并产出结果台账与证据后、缺陷登记之前（流程进入 independent_ui_review 阶段）",
+      "缺陷修复部署后需要回归 UI 时",
+      "调用方任务显式要求二轮独立复核 / 独立 UI 复核"
+    ],
+    "notWhen": [
+      "首轮尚未产出结果台账或证据（无可对照基线）",
+      "首次探索性测试或批量用例执行（走一轮测试通道）",
+      "任务是缺陷修复而非复核（转修复通道，修复后再按本模式复核）"
+    ]
+  },
+  "execution": {
+    "freshContext": true,
+    "freshContextRule": "新开干净会话/新浏览器上下文（new_page 或独立上下文），不复用首轮页面状态、缓存或登录会话残留；复核记录中注明上下文标识与开始时间",
+    "avoidWriteOperations": true,
+    "avoidWriteOperationsRule": "默认只读查询/详情/权限类复核，避免写操作污染首轮隔离数据；确需写入时使用独立号段，执行前留存还原 SQL/步骤，复核后执行还原并回读确认",
+    "compareAgainst": {
+      "round1Results": "首轮 results.md（结果台账中的逐项断言与结论）",
+      "round1Evidence": "首轮 results.evidence（证据目录：截图、控制台/网络记录、数据快照）",
+      "rule": "逐项对照首轮断言与证据，输出首轮↔二轮一致性对照；首轮项无法定位时标记 blocked 并说明缺口，不得凭猜测判定"
+    },
+    "readOnlyChecklist": [
+      "不修改首轮 results.md / results.json / 结果台账",
+      "不删除、覆盖、移动首轮截图与控制台/网络证据",
+      "不修改业务源码、构建产物与配置",
+      "不写入或修改首轮隔离测试数据（保持只读查询/详情/权限复核）",
+      "不改首轮目录结构；二轮全部产物只写入 outputs 指定目录"
+    ],
+    "attributionRule": {
+      "_comment": "二轮与首轮结论不一致（或二轮出现新现象）时的归因流程；归因未清不得改写首轮结论",
+      "collectFirst": [
+        "浏览器控制台堆栈（error/pageerror 原文）",
+        "相关网络请求原文（URL、方法、状态码、响应体、耗时）",
+        "当前路由与页面参数（含会话与权限角色）",
+        "操作时序（操作步骤、时间戳、等待时长）"
+      ],
+      "classify": [
+        "current_page_defect：目标页代码缺陷（断言不符且可稳定复现，证据指向当前页实现）",
+        "test_or_data_bias：测试数据或口径偏差（数据时点、筛选条件、需求口径不一致）",
+        "env_or_session：环境或会话因素（登录态、缓存、服务状态、部署指纹）",
+        "known_issue_observation：平台级、公共组件或其他页面的已知问题在当前页的表现"
+      ],
+      "knownIssueObservationRule": "平台或其他页面/公共组件的已知问题只登记为观察项（observation）另案跟踪，不判当前页缺陷",
+      "unresolvedRule": "未查清原因时结论保持待查（pending-attribution），不得改写首轮结论，不得进入缺陷登记",
+      "rewriteRule": "首轮结论只读；确认属当前页代码缺陷才登记到 outputs.files.defects"
+    },
+    "dataDriftRule": {
+      "rule": "UI 列表总数/计数类断言必须与同一查询时点的 DB 同条件计数对齐（同筛选条件、同权限范围、同数据时点）",
+      "steps": [
+        "UI 查询前记录查询时点与筛选条件",
+        "同一时点按同条件从 DB 只读计数",
+        "对齐结果写入 checks-summary.json 的 dataAlignment 并登记到 results.md"
+      ],
+      "crossRoundDrift": "跨轮新增测试数据导致的总数变化需解释（新增来源、条数、号段）并登记；不作为缺陷，禁止沿用历史总数当期望值",
+      "mismatchRule": "对齐差异须在结果文件中登记并注明查询时点，归因后按 attributionRule 判定"
+    }
+  },
+  "knownNoise": {
+    "_comment": "可忽略噪音的来源引用，不在本文件重复写死具体噪音列表；按 sources 顺序合并",
+    "sources": [
+      {
+        "id": "webapp-error-classification",
+        "path": "../bemp-webapp-testing/config/ignorable-errors.json",
+        "select": "error_categories.environment + classification_rules(category=environment) + bank_overrides.{bank}.classification_rules",
+        "usage": "environment 类按 ignore 处理；network 类记警告并结合上下文判断"
+      },
+      {
+        "id": "devtools-error-filters",
+        "path": "config/bemptest-config.json",
+        "key": "error_filters",
+        "usage": "ignorable_patterns 作为兼容回退噪音；fatal/critical 永不忽略"
+      }
+    ],
+    "applicationRule": "命中噪音来源的错误仅记录为噪音观察项（不判当前页缺陷）；fatal/critical（如 TypeError/ReferenceError/ChunkLoadError）不得忽略，按 execution.attributionRule 归因"
+  },
+  "outputs": {
+    "baseDir": "two-round",
+    "_comment": "路径相对当前复核的证据根目录（evidenceRoot）；二轮产物只写 baseDir，不改首轮目录",
+    "files": {
+      "results": {
+        "path": "two-round/results.md",
+        "description": "首轮↔二轮一致性对照与偏差归因",
+        "sections": [
+          "复核环境（上下文标识、账号角色、开始时间、服务与部署指纹说明）",
+          "首轮↔二轮对照表",
+          "偏差与归因",
+          "观察项（平台/他页已知问题，另案）",
+          "待查项（pending-attribution）",
+          "数据对齐记录（UI 计数 ↔ DB 同条件计数、查询时点）",
+          "证据索引（截图/证据文件路径）"
+        ],
+        "comparisonRowTemplate": "| {item_id} | {round1_assertion} | {round2_actual} | {result} | {evidence_ref} | {attribution} |",
+        "resultValues": ["pass", "deviation", "blocked"],
+        "attributionValues": ["current_page_defect", "test_or_data_bias", "env_or_session", "known_issue_observation", "pending-attribution"]
+      },
+      "defects": {
+        "path": "two-round/defects.md",
+        "description": "确定性新缺陷登记（仅登记归因确认为当前页代码缺陷的项）",
+        "entryTemplate": {
+          "requiredFields": ["defect_id", "item_ref", "severity", "phenomenon", "repro_steps", "evidence_ref", "attribution", "suspect_scope"],
+          "severityValues": ["P0", "P1", "P2", "P3"]
+        }
+      },
+      "checksSummary": {
+        "path": "two-round/checks-summary.json",
+        "description": "复核项结构化汇总（与 results.md 一一对应）",
+        "schema": {
+          "round": "string",
+          "generatedAt": "string",
+          "context": {"freshContext": "boolean", "sessionId": "string", "accountRole": "string"},
+          "summary": {"total": "number", "pass": "number", "deviation": "number", "blocked": "number", "observation": "number", "pending": "number"},
+          "items": [
+            {
+              "itemId": "string",
+              "round1Ref": "string",
+              "assertion": "string",
+              "round2Actual": "string",
+              "result": "pass|deviation|blocked",
+              "attribution": "current_page_defect|test_or_data_bias|env_or_session|known_issue_observation|pending-attribution",
+              "evidence": ["string"],
+              "defectId": "string|null"
+            }
+          ],
+          "dataAlignment": [
+            {
+              "itemId": "string",
+              "queryTime": "string",
+              "uiCount": "number",
+              "dbCount": "number",
+              "driftExplanation": "string|null"
+            }
+          ]
+        }
+      },
+      "screenshots": {
+        "dir": "two-round/screenshots/",
+        "namingPattern": "step{number}_{operation}_{status}.png",
+        "evidenceFallback": "截图失败/未落盘时按 config/bemptest-config.json evidence 配置落盘文本证据，并在结果中标注证据形态"
+      }
+    }
+  },
+  "gate": {
+    "_comment": "进入 defect_register 收口前必须满足；任一不满足按 onFail 回流补齐，不得带缺口收口",
+    "passConditions": [
+      "复核项逐项有结论（pass/deviation/blocked），无未复核遗漏项",
+      "与首轮不一致（首轮↔二轮偏差）必须给出解释与归因",
+      "确定性新缺陷登记到 two-round/defects.md，附证据与复现步骤",
+      "偏差与控制台错误按归因规则判定归属，平台/他页已知问题只登记观察项，不记入当前页缺陷",
+      "计数类断言与同查询时点 DB 同条件计数对齐，或给出跨轮新增数据解释",
+      "首轮目录只读：首轮台账、证据、源码与数据均未被修改"
+    ],
+    "onFail": {
+      "missingConclusion": "补齐对应复核项后重新汇总",
+      "unexplainedDeviation": "按 execution.attributionRule 补充采集证据与归因；归因未清保持待查（pending-attribution）",
+      "round1DirModified": "立即还原首轮目录并在 results.md 记录偏差；不得带污染结论收口"
+    }
+  }
+}

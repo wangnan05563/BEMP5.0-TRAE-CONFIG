@@ -166,7 +166,7 @@ Step 4: 字段可见后设置值并验证
 
 ```
 baseline_audit → asset_inventory → delta_plan → deploy_fingerprint → incremental_verify
-→ core_regression → open_item_retest → defect_register → fix_verify → closeout_report
+→ core_regression → open_item_retest → independent_ui_review → defect_register → fix_verify → closeout_report
 ```
 
 - `asset_inventory` 与 `deploy_fingerprint` 可并行（`testFlow.parallelizable`）；新缺陷/用户反馈从 `defect_register`/`fix_verify` 重入（`testFlow.reEntry`）。
@@ -176,6 +176,12 @@ baseline_audit → asset_inventory → delta_plan → deploy_fingerprint → inc
 - `incremental_verify` / `core_regression` / `open_item_retest`：无证据不得 PASS；未测量写 null 不写 0；BLOCKED 带回归条件（键：`decisionRules`、`evidenceAndIsolation`）。
 - `defect_register` / `fix_verify`：统一缺陷编号与严重度；修复前裁量项先取得用户决策；修复与验证角色分离；验证项按 `fixVerification.cases`。
 - `closeout_report`：按 `closeout.files` 产出 results.md/results.json/defects.md/报告 md+docx；统计以任务系统/DB 实时查询为准（`closeout.statisticsSource`），五处统计一致、证据索引路径真实存在。
+- `independent_ui_review`（键：`testFlow.order` / `testFlow.phases` 中 id=`independent_ui_review` 项、`independentUiReview`）：由 `bemp-chrome-devtools-test` 在新会话/新上下文执行只读 UI 复核，逐项对照首轮证据；偏差先归因再定缺陷；输出独立 `{evidenceRoot}/two-round-{round}/` 目录与 `ui-review-summary.md`（`independentUiReview.gate` 未闭合不得进入 `defect_register`）。
+- 运行制品定位（键：`runtimeArtifactLocator`）：以运行进程为主证，按 `resolutionOrder` 解析（进程命令行→工作目录→classpath→部署目录候选），记录 `recordFields`；私有 JVM 参数按 `jvmArgPreservation` 保留并回读；路径不符按 `mismatchAction` 处理。
+- 可观测义务抽取（键：`observableObligationExtraction`）：按 `obligationTypes` 抽取业务记录/告警/日志/提示/审计字段类义务，逐条经 `mappingRule` 映射用例断言，`assertionRule` 落到可复核证据；缺口按 `gapRegister` 登记（并入或补充既有用例，不重排编号）。
+- 数据基线与隔离（键：`evidenceAndIsolation.dataBaselineDriftRule` / `evidenceAndIsolation.preserveFixturesRule`）：UI 计数/列表断言与同一时点 DB 同条件计数对齐；本轮隔离数据与证据保留不清理，清理仅限临时变更并回读。
+- 修复验证（键：`fixVerification.regressionImpactGroups` / `fixVerification.regressionMappingRule` / `fixVerification.verificationPatterns`）：按修改点关键字映射受影响用例组并全组回归；并发/时序缺陷走 `concurrentOrTimingDefect`（多轮自然并发+受控探针+清理回读），异常包装/ID 唯一性/通道语义/可观测义务按各自 pattern。
+- 收口（键：`closeout.versionedOutputRule` / `closeout.fixBeforeAfterSection`）：报告与台账按版本/轮次命名不覆盖旧版；修复前后对比按 `fixBeforeAfterSection.fields` 填齐后方可交付。
 
 ### 判断逻辑摘要（键：`decisionRules`）
 
@@ -187,9 +193,17 @@ baseline_audit → asset_inventory → delta_plan → deploy_fingerprint → inc
 | 证据缺失 | 仅静态推断最多 PARTIAL/BLOCKED，禁止 PASS |
 | 临时改造异常分支 | 快照→变更→验证→恢复→回读，失败/中断也要恢复（`decisionRules.temp_mutation_restore`） |
 | 修复范围 | 仅覆盖已确认缺陷，相邻问题登记不顺手改（`decisionRules.scope_boundary_fix`） |
+| 运行制品定位 | 以运行进程命令行/工作目录/classpath 为准定位实际加载制品，不按常见部署目录猜测（`runtimeArtifactLocator.mismatchAction`） |
+| 可观测义务 | 记录/告警/日志/提示/审计字段逐条映射断言；仅验主行为不等于覆盖（`observableObligationExtraction.assertionRule`） |
+| UI 独立复核 | 新会话只读复核并对照首轮；偏差先归因，门禁未闭合不得进入缺陷登记（`independentUiReview.gate`） |
+| 数据基线漂移 | UI 计数与同一时点 DB 同条件计数对齐，禁止沿用历史总数（`evidenceAndIsolation.dataBaselineDriftRule`） |
+| 修复影响面 | 按变更点映射用例组并全组回归，不只测原缺陷用例（`fixVerification.regressionImpactGroups`） |
+| 并发/时序缺陷 | 多轮自然并发 + 受控探针补证，探针清理后回读残留（`fixVerification.verificationPatterns.concurrentOrTimingDefect`） |
+| 通道语义差异 | 带会话调试通道与无会话外部链路的字段差异登记为通道前提/待联调，不直接定缺陷（`fixVerification.verificationPatterns.channelSemantics`） |
+| 版本化交付 | 报告与台账按版本/轮次命名不覆盖旧版，含修复前后对比（`closeout.versionedOutputRule` / `fixBeforeAfterSection`） |
 
-**适用**：有 PRD/需求说明/设计文档的功能测试、验收、回归、缺陷修复验证与多轮交付收口（详见 `applicability.useWhen`）。
-**不适用**：无基准文档的探索测试、性能测试、安全测试、纯代码静态评审、生产环境变更验收（详见 `applicability.avoidWhen`）。
+**适用**：有 PRD/需求说明/设计文档的功能测试、验收、回归、缺陷修复验证与多轮交付收口；运行主机/制品可追溯且可构造隔离数据与受控探针的多轮全面测试与修复部署回归（详见 `applicability.useWhen`）。
+**不适用**：无基准文档的探索测试、性能测试、安全测试、纯代码静态评审、生产环境变更验收；无法获取运行主机/进程信息且禁止部署重启的黑盒环境、真实外部链路验收（详见 `applicability.avoidWhen`）。
 
 ## 多轮补测与版本化台账
 
@@ -222,10 +236,13 @@ python ".trae/skills/bemp-test-common/scripts/test_ledger.py" validate --ledger 
 - 用例编写/执行技能需要查阅或更新共享资源（功能地图/优先级矩阵/测试标准/用例文档/用例索引）
 - 用例文件新建、统计口径变更、索引三处核对、口径锚点快照登记
 - 多轮测试台账续跑、结果复核、统计对账、证据链整理、显式评审合并、版本快照与同版本交付
+- 多轮迭代全面测试与缺陷修复部署回归（运行进程/制品可追溯、本地可构造隔离数据与受控探针）
+- 运行制品定位、可观测义务抽取、独立 UI 复核、修复影响面矩阵与版本化修复前后对比的流程判定
 - 多技能间需要单一数据源仲裁（以本技能资源为准）
 
 **不适用**：
 - 无基准探索测试、纯性能/安全专项、生产变更验收的台账闭环（按对应专项或变更流程处理）
+- 无法获取运行主机/进程信息且禁止部署重启的黑盒环境（仅黑盒验证并须登记限制项）；真实外部链路验收（须专项联调）
 - 直接执行测试（走 `bemp-webapp-testing` / `bemp-chrome-devtools-test`）
 - 用例内容设计/生成（走 `bemp-testcase-generator`）
 - 测试数据 SQL 落库执行（走 `bemp-implementation-engineer` + DB MCP 通道）

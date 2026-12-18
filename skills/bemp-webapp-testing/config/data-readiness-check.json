@@ -187,6 +187,40 @@
         "evidence_rule": "仅静态源码推断或历史证据复用不得直接判本轮 PASS；复用历史结论须标注来源轮次与沿用原因",
         "closeout_rule": "交付文件存在且非空、证据索引路径经实查存在；统计复核在最后一步执行，发现不一致先修正再交付"
       }
+    },
+    {
+      "type": "runtime-artifact-location-check",
+      "name": "运行制品定位检查（runtimeArtifactLocator）",
+      "params": ["process_names", "artifact_path_patterns", "expected_deploy_path"],
+      "check_methods": {
+        "description": "测试执行前以运行进程为主证定位实际加载的制品与部署路径，解析顺序与记录字段引用 bemp-test-common/config/requirement-baseline-flow.json → runtimeArtifactLocator；记录 pid/start_time/java_executable/working_dir/classpath/artifact_path/artifact_mtime/artifact_sha256；进程实际加载路径与预期部署路径失配时阻断执行，走启动门禁通道重启/重新部署后复检；禁止按常见部署目录猜测制品",
+        "process_query_source": "{process_names} 为待核验进程名清单（配置声明）；进程查询命令模板引用 runtimeArtifactLocator.processQuery，禁止在脚本中写死主机名/盘符/服务名",
+        "record_rule": "记录字段取 runtimeArtifactLocator.recordFields，落盘 environment.json 的 runtimeArtifact 字段；artifact_mtime 与 artifact_sha256 以进程实际加载路径为准计算，禁止按常见部署目录猜测",
+        "mismatch_rule": "加载路径与 {expected_deploy_path} 不一致，或新鲜度倒挂（process_start_time < artifact_mtime 或 artifact_mtime < source_mtime）→ 判旧制品/错制品；jvm 私有参数保留按 runtimeArtifactLocator.jvmArgPreservation 核对",
+        "fail_action": "失配 → 阻断本轮执行并登记 runtime_artifact_mismatch → 走 bemp-automation-startserver 门禁通道重启后复检；不得把端口已监听当作新代码已生效证据"
+      }
+    },
+    {
+      "type": "data-baseline-same-condition-check",
+      "name": "数据基线同口径检查",
+      "params": ["count_assertion_sql", "query_time", "historical_baseline"],
+      "check_methods": {
+        "description": "对计数/总数类断言（列表总数、明细条数、汇总指标），执行时用与 UI/接口相同的过滤条件采集当轮 DB COUNT 作为基线，UI 断言与 DB 计数按同一查询时点对齐；禁止沿用历史轮次总数当期望值",
+        "baseline_rule": "{count_assertion_sql} 由用例/模块配置提供（表名/过滤条件占位符化），执行时点记录 {query_time}；当轮计数与历史基线 {historical_baseline} 不一致时，先区分本轮新增/历史未清理/跨轮数据漂移",
+        "drift_rule": "跨轮新增测试数据导致的计数变化不作为缺陷，按 requirement-baseline-flow.json → evidenceAndIsolation.dataBaselineDriftRule 登记查询时点与差异；本轮隔离夹具/审计记录保留按 evidenceAndIsolation.preserveFixturesRule 执行",
+        "fail_action": "计数差异无法用当轮基线解释，或 UI 断言与 DB 同条件计数不一致 → 标注 data_baseline_drift 并在结果文件登记差异后再判定"
+      }
+    },
+    {
+      "type": "test-channel-semantics-record",
+      "name": "测试通道语义登记",
+      "params": ["channel_type", "session_carried", "affected_fields", "diff_note"],
+      "check_methods": {
+        "description": "用例涉及审计操作人/机构/时间/回执等字段时，执行前必须登记本轮执行通道（带会话 HTTP / 无会话 MQ/ESB / 直接调用）并写明差异说明；通道差异（如无会话通道审计字段兜底值或 NULL）不得直接定性为代码缺陷",
+        "channel_rule": "{channel_type} 与 {session_carried} 由用例执行声明提供；{affected_fields} 为受通道语义影响的字段清单（从用例断言提取，如操作人/机构/时间类字段）",
+        "diff_rule": "通道差异写入 {diff_note} 并同步到部署指纹/用例前提；按 requirement-baseline-flow.json → fixVerification.verificationPatterns.channelSemantics 记为通道前提与待联调项，需判缺陷时先切换同语义通道复测",
+        "fail_action": "未登记通道语义即对差异字段判 FAIL → 标注 channel_semantics_unrecorded，补齐通道登记与差异说明后重判"
+      }
     }
   ],
   "skip_reasons": {
@@ -205,7 +239,10 @@
     "blank_judgment_insufficient": "白屏/空白判定证据不足（缺三步判定：遮罩等待+a11y快照+几何检查），禁止仅凭截图下白屏结论，需补齐三步证据后重新定性",
     "runtime_state_unrestored": "运行态临时构造未恢复或恢复后回读不一致（构造={mutation_target}），需立即按快照还原并复核后继续；恢复前不得开始后续用例",
     "lock_probe_residue": "预置锁/业务锁存在残留（key={lock_key}），需清理或等待过期并回读 EXISTS=0 后再重试",
-    "evidence_missing": "判定 {item_id} 为 PASS 缺少可复核证据（需 {missing_evidence_types}），未测量请写 null 并补充运行态证据，禁止以静态推断判 PASS"
+    "evidence_missing": "判定 {item_id} 为 PASS 缺少可复核证据（需 {missing_evidence_types}），未测量请写 null 并补充运行态证据，禁止以静态推断判 PASS",
+    "runtime_artifact_mismatch": "运行进程实际加载制品与预期部署路径失配或新鲜度倒挂（进程={process_names}，制品={artifact_path_patterns}，预期={expected_deploy_path}），禁止按常见部署目录猜测放行，需走 bemp-automation-startserver 门禁通道重启/重新部署后复检",
+    "data_baseline_drift": "计数/总数类断言与当轮同条件 DB 计数不一致或沿用历史总数（断言SQL={count_assertion_sql}，查询时点={query_time}，历史基线={historical_baseline}），需采集当轮同条件基线并按 dataBaselineDriftRule 登记差异后再判定",
+    "channel_semantics_unrecorded": "涉及通道敏感字段（{affected_fields}）未登记执行通道语义（通道={channel_type}，会话={session_carried}），通道差异不得直接判代码缺陷，需补齐差异说明 {diff_note} 后重判"
   },
   "readiness_report": {
     "output_format": "markdown",

@@ -33,17 +33,19 @@ node    "..\_shared\load-config.js"  --file "<本技能配置路径>"  --get <a.
 
 `scripts/start-bemp.ps1` —— WMI 脱离式批量启动器（拓扑排序 + 依赖等待 + 健康检查一条龙），适合一次性拉起全套服务，无需逐个开终端。
 
-## 服务列表（默认值，可经 profile 覆盖）
+## 服务列表（端口由配置决定，不写死字面量）
 
-| 服务 | type | 默认端口 | -Service 参数 | 依赖 |
-|------|------|---------|---------------|------|
-| Redis | redis | 6379 | `redis` | 无 |
-| ZooKeeper | zookeeper | **21811** | `zookeeper` | 无 |
-| Served | springboot | 8010 | `served` | redis, zookeeper |
-| Adapter | springboot | 8090 | `adapter` | redis, zookeeper |
-| Frontend | frontend | 8091 | `frontend` | 无（需 Node.js 14） |
+| 服务 | type | 端口配置键 | -Service 参数 | 依赖 |
+|------|------|-----------|---------------|------|
+| Redis | redis | `config/config.json#services.redis.port`（环境变量 `BEMP_REDIS_PORT`） | `redis` | 无 |
+| ZooKeeper | zookeeper | `config/config.json#services.zookeeper.port`（环境变量 `BEMP_ZK_PORT`） | `zookeeper` | 无 |
+| Served | springboot | `config/config.json#services.served.port`（环境变量 `BEMP_BACKEND_PORT`） | `served` | redis, zookeeper |
+| Adapter | springboot | `config/config.json#services.adapter.port`（环境变量 `BEMP_ADAPTER_PORT`） | `adapter` | redis, zookeeper |
+| Frontend | frontend | `config/config.json#services.frontend.port`（环境变量 `BEMP_FRONTEND_PORT`） | `frontend` | 无（需 Node.js 14） |
 
-> ⚠️ ZK 端口为 **21811**（非默认 2181）：因当前银行工程（ext-hnnxbank）的 `application.properties` 中 `app.registry.address=127.0.0.1:21811`，注册中心端口必须一致，否则 dubbo `ConnectionLoss`。端口在 config.json services 段按服务配置，切换银行时同步核对目标银行注册中心端口。
+> 端口由 profile/env 配置决定：实际值经 `config/config.json#services.<name>.port` 的 `${ENV:BEMP_*_PORT}` 占位符解析，真值统一在 `_shared/env-config.json` environmentDefaults（或环境变量），技能文档与本表不写死具体端口。**注册中心端口须与目标银行工程 `application.properties` 的 `app.registry.address` 保持一致**，否则 dubbo `ConnectionLoss`；切换银行时同步核对。
+>
+> SpringBoot 服务支持 profile 级 `extraJvmOptions`（默认引用 `${ENV:BEMP_SERVED_EXTRA_JVM_OPTS:}`）：需求专属私有 `-D` 参数由调用方经环境变量或本地覆盖传入，为空时不追加任何参数。
 
 ## 配置文件（单一事实来源）
 
@@ -52,6 +54,7 @@ node    "..\_shared\load-config.js"  --file "<本技能配置路径>"  --get <a.
 | `config/config.json` | 业务参数：服务定义、type、端口、依赖、JVM、编译模块、健康检查、启动方式、profile 列表 | 否（路径用 `${ENV:...}` 引用 _shared） |
 | `_shared/env-config.json` | **全技能库唯一配置入口**：机器路径（BEMP_WORKSPACE_ROOT/JAVA_HOME/NODE_PATH/MAVEN_*/REDIS_*/ZOOKEEPER_EXE）+ 银行参数（BANK_CODE/BANK_*）+ 数据库连接（ORACLE_*/MYSQL_*）。换电脑/银行/配置只改此文件 | 是（集中承载） |
 | `config/health-check.json` | 健康检查默认值、byType、启动分组、`services` 级覆盖、诊断关键字 | 否 |
+| `config/deploy-flow.json` | 部署与换包标准流程（步骤链+门禁+私有 JVM 参数+构建/重启/新鲜度/冒烟/证据/回滚），只引用其它配置不重复定义 | 否 |
 
 **占位符语法**（两套方言，按脚本通道区分）：
 - `start-bemp-env.ps1`：`${ENV:VAR}` → 环境变量，fallback `_shared/env-config.json` 的 `environmentDefaults`（唯一入口）。解析失败**硬失败**，防止未解析串流入 `Test-Path` 产生误导诊断。递归解析时跳过 `_doc` 文档字段。
@@ -88,7 +91,7 @@ node    "..\_shared\load-config.js"  --file "<本技能配置路径>"  --get <a.
 .\start-bemp-env.ps1 -Service served -ForceRestart -InCurrentTerminal  # 当前终端前台重启（仅临时诊断）
 .\start-bemp-env.ps1 -Service served -Follow -Tail 100  # 跟随已运行服务日志
 .\start-bemp-env.ps1 -Service redis                       # profile 缺省取 defaultProfile=${ENV:BANK_CODE}（_shared/env-config.json environmentDefaults），单点切换
-.\start-bemp-env.ps1 -ProfileName ${BANK_CODE} -Service redis   # 显式指定银行（值为 BANK_CODE，如 hnnxbank）
+.\start-bemp-env.ps1 -ProfileName ${BANK_CODE} -Service redis   # 显式指定银行（值为 BANK_CODE 配置值，如 <BANK_CODE>）
 
 # ── 通道二：start-bemp.ps1（WMI 批量，一条命令拉全套） ──
 # 启动全部（默认 profile = config.json 的 defaultProfile）
@@ -163,6 +166,31 @@ artifact_mtime ≥ source_mtime         （产物不旧于源码 → 产物含�
 - 任一不等式不成立 → 判定旧代码风险 → 走门禁通道重启目标服务 → 重启后复验。
 - **跨提交等价性验证（可选）**：产物与源码分属不同提交时 mtime 比对可能失真，可改用 patch-id 等价性验证（对产物对应提交与最新源码提交做补丁等价比对，等价即视为新鲜）。
 - **重启拓扑连带行为**：`-ForceRestart` 重启某服务时会按 `dependencies` 拓扑**连带重启其依赖**（实证：对应用层服务执行 -ForceRestart 连带重启了 redis/zookeeper）。规避：①依赖已健康且无需变更时，先 `-Status` 确认再决策，避免误连带；②确需连带重启时，依赖就绪等待与复验机制自动兜底，接受额外等待；③连带重启完成后必须重跑三点核验。
+
+## 部署与换包标准流程（配置驱动）
+
+流程定义单一事实来源：`config/deploy-flow.json`（步骤链、门禁、私有 JVM 参数、构建/重启/新鲜度/健康冒烟/证据/回滚）。运行制品定位与新鲜度字段以 `bemp-test-common/config/requirement-baseline-flow.json#runtimeArtifactLocator` 与 `#deploymentFreshness` 为准。**禁止按常见 deploy 目录猜测运行制品**。
+
+| # | 步骤 id | 动作 | 门禁 |
+|---|---------|------|------|
+| 1 | `precheck` | 运行 [scripts/precheck-services.ps1](./scripts/precheck-services.ps1) | FAIL=0；WARN 须登记 |
+| 2 | `locate-runtime-artifact` | 以运行进程命令行/工作目录/classpath 定位实际加载制品，并提取私有 JVM 参数 | 必须拿到 pid、实际制品路径、监听端口、私有参数清单 |
+| 3 | `backup-artifact` | 备份旧制品并核对 SHA-256/大小 | 备份不一致终止部署 |
+| 4 | `minimal-build` | 按 git 变更集 + `config/compile-options.json#moduleMapping` 最小构建，复用既有 Maven 配置 | 退出码=0、产物刷新、启用的 javap 验证通过 |
+| 5 | `deploy-artifact` | 复制到定位出的实际制品路径并核对 SHA-256 | 源/目标 SHA 与大小一致 |
+| 6 | `restart-target-service` | 确认进程归属与端口释放 → 只停目标服务 → 正式启动通道 | 新 PID 存活、私有参数回读一致 |
+| 7 | `freshness-verify` | 三重新鲜度核验 | `source_mtime < artifact_mtime < process_start_time` |
+| 8 | `health-probe` | `-Status` + `config/health-check.json` HTTP 探活 | 目标服务全 UP、状态码命中预期 |
+| 9 | `fatal-log-scan` | 扫描最新启动日志 | `launch.fatalLogKeywords` 命中=0 |
+| 10 | `minimal-smoke` | 最小只读/无副作用冒烟（只读查询或 `operType=0` 类操作） | 通过且无数据副作用 |
+| 11 | `archive-evidence` | 归档八类证据 + 回滚预案 | 字段齐全、指向真实文件/输出 |
+
+- **运行制品定位**：固定解析顺序 `process_command_line → process_working_dir → classpath_jars → deploy_dir_candidates`；进程实际加载路径与预期不一致时以进程为准，并重算 `artifact_mtime` 与 SHA-256。记录字段见 `config/deploy-flow.json#steps[locate-runtime-artifact]`。
+- **私有 JVM 参数保留**：`config/config.json#launch.private_jvm_args.enabled=true` 时，重启前从进程命令行提取未配置化 `-D/-X/-XX` 参数（白名单筛选后与 profile `jvmOptions` 取差集），重启后回读新进程命令行逐项核对（规则见 `config/deploy-flow.json#privateJvmArgs`）；正式脚本无法携带时按启动通道降级例外记录（原因/完整命令/私有参数清单/新 PID/日志路径/制品 SHA、大小、mtime 与进程启动时间新鲜度核验）。**不得以“端口已监听”作为新代码已生效的证据**。
+- **三重新鲜度**：`source_mtime < artifact_mtime < process_start_time`（与 `deploymentFreshness.rule` 同链）；任一不成立判定旧代码风险，走门禁通道重启复检，未通过前不得声明部署完成。
+- **重启纪律**：只停目标服务；停旧前确认进程归属（PID/命令行/工作目录/监听端口）与端口释放；禁止未评估的 `-ForceRestart`（会按 `dependencies` 拓扑连带重启依赖，使用前须先 `-Status` 评估并记录结论，见 `config/deploy-flow.json#restart.forceRestartPolicy`）；Agent 自动/部署后重启统一走 `scripts/start-bemp.ps1`。
+- **健康与冒烟**：健康检查引用 `config/health-check.json`；最小冒烟优先只读查询/详情或 `operType=0` 类无副作用操作，禁止写操作污染环境，确需写入须隔离号段并恢复回读（见 `config/deploy-flow.json#healthAndSmoke`）。
+- **证据与回滚**：证据字段 `pre_state / build / artifact_sha256 / copy_manifest / process / freshness / fatal_scan / smoke`（字段规范见 `config/deploy-flow.json#evidence`）；回滚依赖 `backup-artifact` 备份，备份命名与恢复步骤见 `config/deploy-flow.json#rollback`，触发条件含新鲜度/健康/致命日志/冒烟失败及私有参数回读缺失。
 
 ## 适用与不适用场景
 

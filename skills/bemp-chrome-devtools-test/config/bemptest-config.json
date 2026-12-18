@@ -12,15 +12,16 @@
     }
   },
 
+  "_accountsNote": "账号值通过 _shared/env-config.json environmentDefaults 的 BEMP_TEST_USER_* / BEMP_TEST_PASSWORD 注入，禁止在本文件写死；数据隔离专用账号可用 BEMP_TEST_USER_BRANCH_TELLER / BEMP_TEST_BRCH_NO 覆盖（内联默认仅为兼容保留，建议后续下沉 env-config）",
   "accounts": {
-    "default_teller": { "username": "wangnan02", "password": "${ENV:BEMP_TEST_PASSWORD}", "description": "普通柜员账号" },
-    "admin": { "username": "mllzs01", "password": "${ENV:BEMP_TEST_PASSWORD}", "description": "法人管理员账号" },
-    "branch_admin": { "username": "wangnan01", "password": "${ENV:BEMP_TEST_PASSWORD}", "description": "机构管理员账号，用于机构管理、权限分配等管理功能测试" },
+    "default_teller": { "username": "${ENV:BEMP_TEST_USER_DEFAULT}", "password": "${ENV:BEMP_TEST_PASSWORD}", "description": "普通柜员账号" },
+    "admin": { "username": "${ENV:BEMP_TEST_USER_ADMIN}", "password": "${ENV:BEMP_TEST_PASSWORD}", "description": "法人管理员账号" },
+    "branch_admin": { "username": "${ENV:BEMP_TEST_USER_BRANCH_ADMIN}", "password": "${ENV:BEMP_TEST_PASSWORD}", "description": "机构管理员账号，用于机构管理、权限分配等管理功能测试" },
     "branch_teller_sjl03": {
-      "userNo": "sjl03",
+      "userNo": "${ENV:BEMP_TEST_USER_BRANCH_TELLER:sjl03}",
       "password": "${ENV:BEMP_TEST_PASSWORD}",
       "userType": 3,
-      "brchNo": "233301",
+      "brchNo": "${ENV:BEMP_TEST_BRCH_NO:233301}",
       "role": "分行柜员",
       "note": "用于数据隔离验证测试"
     }

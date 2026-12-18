@@ -1,6 +1,6 @@
 ---
 name: "bemp-testcase-generator"
-version: "2.2.0"
+version: "2.3.0"
 description: "BEMP 票据系统测试用例生成技能。基于五步方法论（功能地图→优先级矩阵→P0用例设计→案例集扩展→测试数据准备），融合11种测试类型与10种组件测试设计，通过 Playwright MCP 自动探索网站、Oracle/MySQL MCP 准备数据，生成高质量测试用例。支持代码审查类用例生成（注解值/错误文案/逻辑验证/配置验证4种模板）与测试方式自动选择判断（代码审查/Playwright/数据库查询/运行时测试）。"
 whenToUse: "需要编写/设计/生成测试用例、制作功能地图、构建优先级矩阵、准备测试数据、审查测试用例、生成代码审查类用例、判断测试方式时调用"
 triggers:
@@ -251,6 +251,10 @@ bemp-testcase-generator/
 | `sample_verify` | 引用数据文件实测开关（on|off）与核实项（行数/键值/编码） |
 | `caliber_change` | 口径变更清单机制（触发维度/四列清单/评审门禁） |
 | `assertion_rules` | 断言精确化规则（禁宽否定/文案逐字/DB断言三要素/禁互斥'或'） |
+| `baseline_alignment` | 基准文档对齐（优先级来源/预期修订/缺陷回归/待签认标注/计数同口径引用） |
+| `observable_obligation_ref` | 可观测义务抽取引用（指向中央配置 `observableObligationExtraction`，不重复定义关键词） |
+| `channel_semantics` | 执行通道前提标注与通道语义差异引用（指向中央配置） |
+| `data_isolation_ref` | 数据隔离引用（号段/客户号/流水由调用方/数据方案传入） |
 
 > ⚠️ **银行环境同步**：`generator-config.json` 与 `bemp-webapp-testing/config/test_config.json` 各自维护 `active_bank` 字段。编写用例前应读取 `test_config.json` 确认当前测试环境的 `active_bank`，确保生成的用例与执行环境一致。切换银行时两个配置需同步更新。
 
@@ -283,8 +287,12 @@ bemp-testcase-generator/
 配置键：`config/generator-config.json → baseline_alignment`（文档优先级来源：`bemp-test-common/config/requirement-baseline-flow.json → baselineDocuments.roles`）。
 
 - **预期以基准为准**：PRD/需求说明/详细设计/表结构优先级由 `precedence_source` 定义；实现或旧用例断言与基准冲突时，走 `expectation_revision` 生成修订记录（旧预期/新预期/基准引文/决策依据），禁止改预期迁就实现。
-- **缺陷回归用例**：每个已修缺陷按 `defect_regression_cases.must_cover` 覆盖（原触发场景 + 修复后正常场景 + 相邻边界），沿用原 series 分配编号并绑定缺陷号。
+- **可观测义务抽取**：基准审计时按 `observable_obligation_ref.extraction_key`（中央配置 `observableObligationExtraction`）抽取可观测义务（记录/告警/日志/提示文案/回执/审计字段），每条义务至少映射一条用例断言且落到可复核证据（规则走 `mapping_rule_ref`/`assertion_rule_ref`）；无对应用例时登记缺口（字段走 `gap_register_ref`），在既有用例补充断言或并入既有用例，**不重排已有用例编号**；覆盖自检项见 `config/test-data-check.json → checkItems[id=observable-obligation-coverage]`。
+- **执行通道前提**：用例步骤/预期按 `channel_semantics.annotation_fields` 标注执行通道前提（带会话 HTTP / 无会话 MQ/ESB / 直接调用 / 文件任务）；通道语义差异（如审计操作人回填与兜底值/NULL）按 `channel_rule_ref`（中央配置 `fixVerification.verificationPatterns.channelSemantics`）登记为通道前提/待联调项，**不得写成代码缺陷结论**。
+- **计数/总数同口径**：计数/总数类断言写"与同一查询时点同条件 DB 计数对齐"（`baseline_alignment.data_baseline_drift_ref`，中央配置键 `evidenceAndIsolation.dataBaselineDriftRule`），不写死历史总数或跨轮口径；跨轮新增数据导致的计数变化不作为缺陷。
+- **缺陷回归用例**：每个已修缺陷按 `defect_regression_cases.must_cover` 覆盖（原触发场景 + 修复后正常场景 + 相邻边界），沿用原 series 分配编号并绑定缺陷号；修复回归范围映射引用 `baseline_alignment.regression_impact_groups_ref`（中央配置 `fixVerification.regressionImpactGroups`），按 changePattern 命中的用例组全部纳入回归，未命中按 `fixVerification.cases` V4 扩大抽检并写明映射依据。
 - **待签认项标注**：用例涉及未决/待签认口径时按 `open_item_annotation` 标注 decision_code/status，本地实测通过只能记 local PASS，`requirement_acceptance` 不写 PASS。
+- **数据隔离**：号段/客户号/流水等隔离值按 `data_isolation_ref.input_rule` 由调用方参数或本轮数据方案传入，技能正文与配置不硬编码具体值；隔离规则引用 `data_isolation_ref.isolation_key`。
 
 ## 复盘沉淀规则（F6/F7a/F7b）
 

@@ -588,14 +588,21 @@ bemp-personalized-dev/
 
 ## 缺陷修复闭环（复盘沉淀，配置驱动）
 
-配置键：`config/config.json → defectFixClosure`（验证项与证据要求引用 `bemp-test-common/config/requirement-baseline-flow.json#fixVerification`）。
+配置键：`config/config.json → defectFixClosure`（验证项与证据要求引用 `bemp-test-common/config/requirement-baseline-flow.json#fixVerification`；`patternsRef`/`regressionMappingRef`/`observableObligationRef` 指向该文件对应键，本处不重复参数）。
 
 1. **修复前决策澄清**（`decisionClarification`）：需求未明确/多实现口径/涉及签认裁量/范围超出缺陷描述时，先用选项式提问取得用户决策并记录（defect_id、question、options、decision、scope），再动手；不得自行选定解释。
 2. **范围冻结**（`scopeFreeze`）：只修已确认缺陷，相邻问题登记不顺手改。
 3. **单测补齐**（`unitTest`）：覆盖原触发分支、正常分支、异常/边界、不误伤既有行为；模块既有无关测试失败单独列明根因与是否本次引入。
 4. **部署门禁**（`deployment`）：复用 `compileDeploy` 与启动技能通道；系统 JAVA_HOME 与组件要求 JDK 不一致时显式指定进程级 JAVA_HOME 并核对进程命令行 java 路径、jar SHA 与启动时间新鲜度。
 5. **独立角色验证**（`verification`）：测试侧按 `fixVerification.cases` 执行 V1~V5；临时构造的异常状态必须恢复并回读确认。
-6. **回写**（`writeback`）：更新 defects.md、实时复核统计、任务系统仅在有真实证据时置 verified。
+   - **验证模式**（`patternsRef` → `fixVerification.verificationPatterns`）：按缺陷类型取对应模式（并发/时序、异常包装、唯一 ID、通道语义、可观测义务），不在此重复参数
+   - **回归映射**（`regressionMappingRef` → `fixVerification.regressionImpactGroups`）：按变更方法匹配 `changePattern`，映射出的用例组全部纳入回归；未命中时扩大 V4 抽检并写明映射依据
+6. **并发与 ID 生成**（`concurrencyAndIdRules`）：时间戳型批次号/主键/流水号叠加随机后缀或唯一序列（防同毫秒同操作人冲突）；并发/时序类缺陷用多轮自然并发 + 受控探针（触发器/桩）双轨取证；探针对象与临时预置数据在 finally 清理并回读残留为 0
+7. **异常包装**（`exceptionWrapRule`）：业务回执与 FAIL_REASON 不回显原始 ORA/SQL/框架异常类名/堆栈，统一包装为明确业务失败文案，原始异常仅入服务端日志
+8. **通道语义**（`channelSemanticsRule`）：带会话调试 HTTP 与真实无会话链路的语义差异（审计操作人会话回填 vs 兜底值/NULL）登记为通道前提与待联调项，不直接判代码缺陷
+9. **可观测义务**（`observableObligationRule` / `observableObligationRef`）：修复新增的日志/告警/记录/提示文案义务须按 `observableObligationExtraction` 独立验证，并附无冲突/正常路径无误报对照
+10. **范围约束**（`nonGoals`）：不顺手重构、不改变既有锁/幂等/事务/回滚语义、不调整无关行为文案与排序；测试通道差异不触发业务代码修改
+11. **回写**（`writeback`）：更新 defects.md、实时复核统计、任务系统仅在有真实证据时置 verified。
 
 ## 适用与不适用场景
 

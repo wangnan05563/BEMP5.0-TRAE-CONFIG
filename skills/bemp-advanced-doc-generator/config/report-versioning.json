@@ -1,10 +1,10 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "BEMP 测试报告版本迭代管理配置",
-  "description": "测试报告更新时自动管理版本号（v1.0->v2.0->v3.0），每次迭代记录变更项。确保测试报告的可追溯性和版本可审计性。",
-  "version": "1.1.0",
+  "description": "测试报告更新时自动管理版本号（v1.0->v2.0->v3.0），每次迭代记录变更项。确保测试报告的可追溯性和版本可审计性。v1.2.0 增量：versionRules.preserveHistory/noOverwritePrevious（历史版本不覆盖）、fixVerificationReport（修复验证报告必含章节）、consistencyFiveWay（五处统计一致性）。",
+  "version": "1.2.0",
   "createdAt": "2026-07-22",
-  "updatedAt": "2026-09-21",
+  "updatedAt": "2026-12-18",
   "_comment": "本文件为测试报告版本管理的唯一配置源。适用于 testreport 和 unit-test-report 类型文档。",
 
   "configInheritance": {
@@ -64,7 +64,13 @@
     "maxVersion": "v99.0",
     "_comment_maxVersion": "超过最大版本号时提示用户检查测试流程是否存在反复回退问题",
     "fileNamingPattern": "{bankName}_{requirementName}_测试报告_v{version}.docx",
-    "fileNamingExample": "河南农商银行_同步机构树数据并校验_测试报告_v2.0.docx"
+    "fileNamingExample": "河南农商银行_同步机构树数据并校验_测试报告_v2.0.docx",
+    "preserveHistory": true,
+    "noOverwritePrevious": true,
+    "versionedOutputRuleRef": "bemp-test-common/config/requirement-baseline-flow.json#closeout.versionedOutputRule",
+    "onFileExists": "以版本号另存新文件（md 与 docx 同名同步升版），禁止覆盖或就地重写历史版本文件；上一版保留原样供追溯",
+    "historyIncrementRule": "版本增量（用例结果/缺陷状态/裁定内容/修复前后对比）追加写入版本历史与修订记录，不删除旧版本记录",
+    "_comment_preserveHistory": "历史版本不覆盖原则，与 fileNamingPattern 的版本号占位配合使用；规则语义以 versionedOutputRuleRef 为唯一参数源，本文件只保留执行开关与落盘动作"
   },
 
   "changeRecord": {
@@ -317,6 +323,36 @@
       "enabled": true,
       "label": "单元测试报告（Excel）"
     }
+  },
+
+  "fixVerificationReport": {
+    "_comment": "修复验证类报告（含缺陷修复后重出报告）的必含章节开关与章节键；字段定义、证据要求与判定标准统一引用 requirement-baseline-flow#closeout.fixBeforeAfterSection，本文件不重复定义具体参数",
+    "required": true,
+    "trigger": "报告包含缺陷修复验证/回归复验结论时（一轮或多轮修复后重出报告）",
+    "configRef": "bemp-test-common/config/requirement-baseline-flow.json#closeout.fixBeforeAfterSection",
+    "requiredSections": [
+      "artifact_before",
+      "artifact_after",
+      "deployment_fingerprint",
+      "defect_behavior_before_after",
+      "regression_scope_results",
+      "ledger_status_changes",
+      "remaining_open_items"
+    ],
+    "sectionRule": "requiredSections 逐项必须在报告中成节呈现并附证据（制品指纹/进程信息/复核结论），缺项或以文字概述替代证据即视为不满足",
+    "onMissing": "阻断交付：补齐缺失章节与证据后重新生成新版本报告，不覆盖上一版"
+  },
+
+  "consistencyFiveWay": {
+    "_comment": "五处统计一致性核对清单；一致性判定规则引用 requirement-baseline-flow#closeout.consistencyRule，实时口径引用 statisticsSource，本文件不重复定义判定参数",
+    "enabled": true,
+    "configRef": "bemp-test-common/config/requirement-baseline-flow.json#closeout.consistencyRule",
+    "statisticsSourceRef": "bemp-test-common/config/requirement-baseline-flow.json#closeout.statisticsSource",
+    "sameVersionLedgerRef": "bemp-test-common/config/requirement-baseline-flow.json#closeout.sameVersionRequired",
+    "sources": ["results.md", "results.json", "defects.md", "report", "task_or_db_realtime"],
+    "checkFields": ["totalCases", "passedCases", "failedCases", "blockedCases", "notRunCases", "defects"],
+    "onMismatch": "以任务系统/DB 实时查询复核，先修正不一致来源并复跑校验，全部一致后方可交付",
+    "sameVersionRule": "报告与统计必须来自同一台账版本；台账后变则报告失效，需重新生成或复验"
   },
 
   "notificationConfig": {

@@ -32,7 +32,8 @@
         "modulePath": "${ENV:BANK_MODULE_PREFIX}served-deploy",
         "warFile": "bemp-served",
         "mainClass": "com.hundsun.bemp.BempServedAppStarter",
-        "jvmOptions": "-server -Xms1024m -Xmx2048m -XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=512m -Dhnnxbank.custMergeRecord.fileDir=D:/QJ/BEMP5.0DEV/aotutests-playwright/reports/hnnxbank/2026-12/custmerge-rerun2-20261216/scope-file-prep/file-runtime/incoming"
+        "jvmOptions": "-server -Xms1024m -Xmx2048m -XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=512m",
+        "extraJvmOptions": "${ENV:BEMP_SERVED_EXTRA_JVM_OPTS:}"
       },
       "adapter": {
         "modulePath": "${ENV:BANK_MODULE_PREFIX}adapter-deploy",
@@ -100,6 +101,13 @@
     "double_check_intervals_sec": [3, 10],
     "detached_log_dir": "${ENV:BEMP_LOG_DIR}",
     "freshness_check": "on",
+    "private_jvm_args": {
+      "_doc": "运行进程私有 JVM 参数保留开关（配置键，规则见 config/deploy-flow.json → privateJvmArgs）：enabled=true 时重启前从进程命令行提取未配置化私有参数，重启后回读进程命令行逐项核对；正式脚本无法携带时按 deploy-flow.json 的降级例外记录",
+      "enabled": true,
+      "source": "process_command_line",
+      "extract_before_restart": true,
+      "readback_verify_after_restart": true
+    },
     "readinessPollSec": 1,
     "healthCheckTimeoutSec": 300,
     "healthCheckRetries": 3,

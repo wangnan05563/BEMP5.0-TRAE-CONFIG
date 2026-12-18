@@ -110,6 +110,7 @@
     "BEMP_REDIS_PORT": "6379",
     "BEMP_ZK_PORT": "21811",
     "BEMP_DEBUG_PORT": "5005",
+    "BEMP_SERVED_EXTRA_JVM_OPTS": "",
     "JAVA_HOME_SONAR": "D:\\Tools\\Java\\jdk-25.0.1",
     "NODE_HOME": "D:\\Tools\\nodejs14",
     "MAVEN_PATH": "D:\\Tools\\apache-maven-3.6.3\\bin\\mvn.cmd",
